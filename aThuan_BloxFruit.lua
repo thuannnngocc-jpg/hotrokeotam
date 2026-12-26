@@ -41,11 +41,21 @@ local function fixLink(s)
 	return out
 end
 
+local brandMatch -- forward (định nghĩa ở dưới)
+
 local function fixTextObject(o)
 	local ok, t = pcall(function() return o.Text end)
-	if ok and type(t) == "string" and t:find(CONFIG.OldLink, 1, true) then
-		pcall(function() o.Text = fixLink(t) end)
+	if not (ok and type(t) == "string" and t ~= "") then return end
+	local changed = false
+	if brandMatch and brandMatch(t) then
+		t = CONFIG.Name
+		changed = true
 	end
+	if t:find(CONFIG.OldLink, 1, true) then
+		t = fixLink(t)
+		changed = true
+	end
+	if changed then pcall(function() o.Text = t end) end
 end
 
 --==================== utils màu ====================
@@ -171,6 +181,7 @@ end
 
 --==================== skin từng object ====================
 local skinned = setmetatable({}, { __mode = "k" })
+local galaxyOwned = setmetatable({}, { __mode = "k" }) -- object của lớp galaxy tự vẽ: không skin, không làm mờ
 
 local function brandMatch(s)
 	if type(s) ~= "string" or s == "" then return false end
@@ -195,7 +206,7 @@ local function addGradient(o, dark)
 end
 
 local function themeObject(o)
-	if skinned[o] then return end
+	if skinned[o] or galaxyOwned[o] then return end
 	skinned[o] = true
 
 	if o:IsA("Frame") or o:IsA("ScrollingFrame") or o:IsA("CanvasGroup") then
@@ -221,17 +232,10 @@ local function themeObject(o)
 		end)
 
 	elseif o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-		if brandMatch(o.Text) then o.Text = CONFIG.Name end
 		fixTextObject(o)
 		local tc = o.TextColor3
 		if not isOurColor(tc) then o.TextColor3 = tintText(tc) end
 		if o.TextStrokeTransparency < 1 then o.TextStrokeColor3 = P.violet2 end
-		pcall(function()
-			o:GetPropertyChangedSignal("Text"):Connect(function()
-				if brandMatch(o.Text) then o.Text = CONFIG.Name end
-				fixTextObject(o)
-			end)
-		end)
 
 	elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
 		local c = o.ImageColor3
@@ -465,50 +469,382 @@ local function bgScore(o, vpArea)
 	return cover * 1000 + sz.X * sz.Y * 0.0001
 end
 
-local function applyBackground(o, asset)
-	asset = pickAsset(asset)
-	pcall(function()
-		if o.Image ~= asset then o.Image = asset end
-		o.ImageColor3 = Color3.new(1, 1, 1)
-		o.ImageTransparency = 0
-	end)
+--==================== nền galaxy tự vẽ: vũ trụ tím than + tinh vân mờ + sao lấp lánh + sao băng ====================
+-- Nền mới: nền trời tối đồng đều (không xoay cầu vồng), tinh vân tím/lam mờ trôi nhẹ ở rìa,
+-- 3 lớp sao: sao xa li ti, sao vừa tròn, sao lớn loé 4 cánh; thỉnh thoảng có sao băng lướt qua.
+local galaxyTarget = setmetatable({}, { __mode = "k" }) -- [ScreenGui] = holder
+local galaxyLayers = {}
+local gRand = Random.new(20261226)
+local STAR_COLORS = {
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(228, 218, 255),
+	Color3.fromRGB(170, 226, 255),
+	Color3.fromRGB(255, 196, 244),
+}
+
+local function markGalaxy(o)
+	galaxyOwned[o] = true
+	return o
 end
 
-local function swapBackground(root, asset)
-	if not asset or asset == "" then return end
-	local resolved = pickAsset(asset)
+local function newNebula(holder, color, sx, sy, px, py, trans)
+	local cl = Instance.new("Frame")
+	cl.Name = "aThuanNebula"
+	cl.AnchorPoint = Vector2.new(0.5, 0.5)
+	cl.Size = UDim2.fromScale(sx, sy)
+	cl.Position = UDim2.fromScale(px, py)
+	cl.BackgroundColor3 = color
+	cl.BackgroundTransparency = trans
+	cl.BorderSizePixel = 0
+	cl.ZIndex = holder.ZIndex
+	cl.Parent = holder
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0.5, 0)
+	cr.Parent = cl
+	local cg = Instance.new("UIGradient")
+	cg.Rotation = gRand:NextNumber(0, 360)
+	cg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0.00, 0.00),
+		NumberSequenceKeypoint.new(0.45, 0.35),
+		NumberSequenceKeypoint.new(1.00, 1.00),
+	})
+	cg.Parent = cl
+	markGalaxy(cl); markGalaxy(cr); markGalaxy(cg)
+	return cl
+end
+
+local function newStarDot(holder, size, color, trans, corner)
+	local st = Instance.new("Frame")
+	st.Name = "aThuanStar"
+	st.BorderSizePixel = 0
+	st.BackgroundColor3 = color
+	st.Size = UDim2.fromOffset(size, size)
+	st.AnchorPoint = Vector2.new(0.5, 0.5)
+	st.BackgroundTransparency = trans
+	st.ZIndex = holder.ZIndex
+	st.Parent = holder
+	markGalaxy(st)
+	if corner then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.5, 0)
+		c.Parent = st
+		markGalaxy(c)
+	end
+	return st
+end
+
+local function newSparkle(holder, size, color)
+	-- 4 cánh loé: 1 sợi dọc + 1 sợi ngang mờ dần ở 2 đầu + 1 chấm sáng ở giữa
+	local wrap = Instance.new("Frame")
+	wrap.Name = "aThuanSparkle"
+	wrap.BackgroundTransparency = 1
+	wrap.BorderSizePixel = 0
+	wrap.AnchorPoint = Vector2.new(0.5, 0.5)
+	wrap.Size = UDim2.fromOffset(size, size)
+	wrap.ZIndex = holder.ZIndex
+	wrap.Parent = holder
+	markGalaxy(wrap)
+	local bars = {}
+	for i = 1, 2 do
+		local b = Instance.new("Frame")
+		b.Name = "bar"
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = color
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromScale(0.5, 0.5)
+		if i == 1 then
+			b.Size = UDim2.fromScale(0.16, 1)
+		else
+			b.Size = UDim2.fromScale(1, 0.16)
+		end
+		b.BackgroundTransparency = 0.4
+		b.ZIndex = holder.ZIndex
+		b.Parent = wrap
+		local g = Instance.new("UIGradient")
+		g.Rotation = (i == 1) and 90 or 0
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.00, 1.00),
+			NumberSequenceKeypoint.new(0.35, 0.35),
+			NumberSequenceKeypoint.new(0.50, 0.00),
+			NumberSequenceKeypoint.new(0.65, 0.35),
+			NumberSequenceKeypoint.new(1.00, 1.00),
+		})
+		g.Parent = b
+		markGalaxy(b); markGalaxy(g)
+		bars[i] = b
+	end
+	local dot = Instance.new("Frame")
+	dot.Name = "dot"
+	dot.BorderSizePixel = 0
+	dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromScale(0.22, 0.22)
+	dot.ZIndex = holder.ZIndex
+	dot.Parent = wrap
+	local dc = Instance.new("UICorner")
+	dc.CornerRadius = UDim.new(0.5, 0)
+	dc.Parent = dot
+	markGalaxy(dot); markGalaxy(dc)
+	return wrap, bars, dot
+end
+
+local function buildGalaxyLayer(bg, root)
+	local holder = Instance.new("Frame")
+	holder.Name = "aThuanGalaxy"
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.Position = UDim2.fromScale(0, 0)
+	holder.BackgroundColor3 = Color3.fromRGB(5, 3, 18)
+	holder.BackgroundTransparency = 0
+	holder.BorderSizePixel = 0
+	holder.ClipsDescendants = true
+	holder.Active = false
+	holder.ZIndex = bg.ZIndex
+	markGalaxy(holder)
+
+	-- nền tối chuyển sắc nhẹ theo chiều dọc (tím than -> xanh mực -> tím than), đứng yên
+	local grad = Instance.new("UIGradient")
+	grad.Name = "aThuanGalaxyGrad"
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(6, 4, 22)),
+		ColorSequenceKeypoint.new(0.30, Color3.fromRGB(20, 10, 52)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(12, 20, 62)),
+		ColorSequenceKeypoint.new(0.80, Color3.fromRGB(28, 10, 66)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(6, 3, 20)),
+	})
+	grad.Parent = holder
+	markGalaxy(grad)
+
+	-- tinh vân: 4 mảng màu rất mờ, nằm lệch ra rìa cho đỡ rối chữ
+	local clouds = {
+		newNebula(holder, Color3.fromRGB(139, 92, 246), 0.75, 0.62, 0.16, 0.22, 0.93),
+		newNebula(holder, Color3.fromRGB(34, 211, 238), 0.62, 0.50, 0.86, 0.70, 0.95),
+		newNebula(holder, Color3.fromRGB(217, 70, 239), 0.50, 0.44, 0.72, 0.16, 0.955),
+		newNebula(holder, Color3.fromRGB(99, 102, 241), 0.58, 0.46, 0.22, 0.84, 0.955),
+	}
+
+	local stars = {}
+	-- lớp sao xa: 60 ngôi nhỏ li ti
+	for i = 1, 60 do
+		local px = gRand:NextNumber(1, 2)
+		local st = newStarDot(holder, px, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)],
+			gRand:NextNumber(0.15, 0.5), false)
+		stars[i] = {
+			f = st,
+			kind = 0,
+			x = gRand:NextNumber(0, 1),
+			y = gRand:NextNumber(0, 1),
+			v = gRand:NextNumber(0.006, 0.022),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(0.6, 1.8),
+			a = gRand:NextNumber(0.5, 1),
+		}
+	end
+	-- lớp sao vừa: 38 sao tròn nhỏ có quầng sáng
+	for i = 1, 38 do
+		local px = gRand:NextNumber(2.2, 4)
+		local st = newStarDot(holder, px, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)],
+			gRand:NextNumber(0.1, 0.35), true)
+		stars[#stars + 1] = {
+			f = st,
+			kind = 0,
+			x = gRand:NextNumber(0, 1),
+			y = gRand:NextNumber(0, 1),
+			v = gRand:NextNumber(0.01, 0.03),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(1.1, 2.6),
+			a = gRand:NextNumber(0.65, 1),
+		}
+	end
+	-- lớp sao bự: 7 ngôi loé 4 cánh, nhấp nháy mạnh
+	for i = 1, 7 do
+		local size = gRand:NextNumber(22, 40)
+		local wrap, bars, dot = newSparkle(holder, size, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)])
+		stars[#stars + 1] = {
+			f = wrap,
+			kind = 1,
+			bars = bars,
+			dot = dot,
+			base = size,
+			x = gRand:NextNumber(0.06, 0.94),
+			y = gRand:NextNumber(0.06, 0.94),
+			v = gRand:NextNumber(0.004, 0.012),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(0.9, 1.9),
+			a = 1,
+		}
+	end
+
+	holder.Parent = bg
+	warn("[aThuan] galaxy v2 -> " .. bg:GetFullName() .. " stars=" .. #stars)
+	galaxyLayers[#galaxyLayers + 1] = {
+		root = root,
+		holder = holder,
+		grad = grad,
+		clouds = clouds,
+		stars = stars,
+		meteors = {},
+		nextMeteor = gRand:NextNumber(1.5, 4),
+	}
+	return holder
+end
+
+local function spawnMeteor(L)
+	local holder = L.holder
+	local ok, hs = pcall(function() return holder.AbsoluteSize end)
+	local w = (ok and hs and hs.X > 60) and hs.X or 520
+	local h = (ok and hs and hs.Y > 60) and hs.Y or 300
+
+	local len = gRand:NextNumber(110, 210)
+	local slope = gRand:NextNumber(0.28, 0.52)
+	local dx, dy = 0.62, 0.62 * slope * (w / h)
+	local x0 = gRand:NextNumber(-0.25, 0.45)
+	local y0 = gRand:NextNumber(-0.20, 0.35)
+	local dur = gRand:NextNumber(0.85, 1.5)
+
+	local f = Instance.new("Frame")
+	f.Name = "aThuanMeteor"
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = Color3.fromRGB(232, 240, 255)
+	f.BackgroundTransparency = 0.05
+	f.AnchorPoint = Vector2.new(1, 0.5)
+	f.Size = UDim2.fromOffset(len, gRand:NextNumber(1.6, 2.6))
+	f.Position = UDim2.fromScale(x0, y0)
+	f.Rotation = math.deg(math.atan2(dy * h, dx * w))
+	f.ZIndex = holder.ZIndex
+	f.Parent = holder
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0.00, 1.00),
+		NumberSequenceKeypoint.new(0.55, 0.55),
+		NumberSequenceKeypoint.new(1.00, 0.00),
+	})
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(139, 92, 246)),
+		ColorSequenceKeypoint.new(0.65, Color3.fromRGB(160, 226, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 255, 255)),
+	})
+	g.Parent = f
+	markGalaxy(f); markGalaxy(g)
+	L.meteors[#L.meteors + 1] = { f = f, t = 0, dur = dur, x0 = x0, y0 = y0, dx = dx, dy = dy }
+end
+
+local function findBackground(root)
+	local cur = bgTarget[root]
+	if cur and cur.Parent then return cur end
+	local best, bestScore = nil, -1e9
+	local vpArea = viewportArea()
+	local av = avatarTarget[root]
+	for _, o in ipairs(root:GetDescendants()) do
+		if o ~= av and not galaxyOwned[o] and not bgTarget[root] then
+			local sc = bgScore(o, vpArea)
+			if sc and sc > bestScore then best, bestScore = o, sc end
+		end
+	end
+	if not best then
+		if not dbgOnce.bgNone then
+			dbgOnce.bgNone = true
+			warn("[aThuan] bg: khong tim thay ImageLabel nen ~2:1 trong " .. root:GetFullName())
+		end
+		return nil
+	end
+	bgTarget[root] = best
+	warn("[aThuan] bg -> " .. best:GetFullName()
+		.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
+	return best
+end
+
+local function applyGalaxy(root)
+	local cur = galaxyTarget[root]
+	if cur and cur.Parent then return cur end
+	if cur then galaxyTarget[root] = nil end
+	local bg = findBackground(root)
+	if not bg or not bg.Parent then return nil end
+	-- ẩn ảnh nền cũ đi (chỉ còn lớp galaxy)
 	pcall(function()
-		local cur = bgTarget[root]
-		if cur and cur.Parent then
-			if cur.Image ~= resolved then applyBackground(cur, resolved) end
-			return
-		end
-		local best, bestScore = nil, -1e9
-		local vpArea = viewportArea()
-		local av = avatarTarget[root]
-		for _, o in ipairs(root:GetDescendants()) do
-			if o ~= av then
-				local sc = bgScore(o, vpArea)
-				if sc and sc > bestScore then best, bestScore = o, sc end
+		if bg.Image ~= "" then bg.Image = "" end
+		if bg.ImageTransparency ~= 1 then bg.ImageTransparency = 1 end
+	end)
+	local holder = buildGalaxyLayer(bg, root)
+	galaxyTarget[root] = holder
+	-- script gốc có set lại ảnh nền -> ẩn lại ngay
+	pcall(function()
+		bg:GetPropertyChangedSignal("Image"):Connect(function()
+			if bg.Image ~= "" then
+				bg.Image = ""
+				bg.ImageTransparency = 1
 			end
-		end
-		if not best and not bgTarget[root] then
-			if not dbgOnce.bgNone then
-				dbgOnce.bgNone = true
-				warn("[aThuan] bg: khong tim thay ImageLabel nen ~2:1 trong " .. root:GetFullName())
+		end)
+	end)
+	return holder
+end
+
+local function startGalaxyAnim()
+	local RunService = game:GetService("RunService")
+	local t, acc = 0, 0
+	RunService.RenderStepped:Connect(function(dt)
+		acc = acc + dt
+		if acc < 0.04 then return end -- ~25 fps: đủ mượt mà nhẹ máy
+		local step = acc
+		acc = 0
+		t = t + step
+		for li = #galaxyLayers, 1, -1 do
+			local L = galaxyLayers[li]
+			if not L.holder.Parent then
+				table.remove(galaxyLayers, li)
+				if galaxyTarget[L.root] == L.holder then galaxyTarget[L.root] = nil end
+			else
+				-- tinh vân trôi rất chậm
+				L.clouds[1].Position = UDim2.fromScale(0.16 + math.sin(t * 0.07) * 0.035, 0.22 + math.cos(t * 0.06) * 0.03)
+				L.clouds[2].Position = UDim2.fromScale(0.86 + math.cos(t * 0.05) * 0.035, 0.70 + math.sin(t * 0.08) * 0.03)
+				L.clouds[3].Position = UDim2.fromScale(0.72 + math.sin(t * 0.045 + 1.7) * 0.03, 0.16 + math.cos(t * 0.07 + 0.6) * 0.025)
+				L.clouds[4].Position = UDim2.fromScale(0.22 + math.cos(t * 0.04 + 0.9) * 0.03, 0.84 + math.sin(t * 0.055 + 2.1) * 0.025)
+
+				local stars = L.stars
+				for i = 1, #stars do
+					local st = stars[i]
+					st.y = st.y + st.v * step
+					if st.y > 1.04 then
+						st.y = -0.04
+						st.x = gRand:NextNumber(0, 1)
+					end
+					local k = 0.5 + 0.5 * math.sin(st.ph + t * st.tw) -- 0..1: nhấp nháy
+					if st.kind == 1 then
+						local sc = 0.55 + 0.75 * k
+						st.f.Position = UDim2.fromScale(st.x, st.y)
+						st.f.Size = UDim2.fromOffset(st.base * sc, st.base * sc)
+						local tr = 1 - (0.15 + 0.85 * k)
+						st.bars[1].BackgroundTransparency = tr
+						st.bars[2].BackgroundTransparency = tr
+						st.dot.BackgroundTransparency = math.max(0, tr - 0.25)
+					else
+						st.f.Position = UDim2.fromScale(st.x, st.y)
+						st.f.BackgroundTransparency = 1 - st.a * (0.12 + 0.88 * k)
+					end
+				end
+
+				-- sao băng: thỉnh thoảng bắn 1 vệt
+				L.nextMeteor = L.nextMeteor - step
+				if L.nextMeteor <= 0 then
+					L.nextMeteor = gRand:NextNumber(2.2, 5.5)
+					if #L.meteors < 3 then
+						pcall(spawnMeteor, L)
+					end
+				end
+				for mi = #L.meteors, 1, -1 do
+					local m = L.meteors[mi]
+					m.t = m.t + step
+					local p = m.t / m.dur
+					if p >= 1 then
+						m.f:Destroy()
+						table.remove(L.meteors, mi)
+					else
+						m.f.Position = UDim2.fromScale(m.x0 + m.dx * p, m.y0 + m.dy * p)
+						m.f.BackgroundTransparency = 0.05 + 0.55 * (p * p)
+					end
+				end
 			end
-		end
-		if best then
-			bgTarget[root] = best
-			warn("[aThuan] bg -> " .. best:GetFullName()
-				.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
-			applyBackground(best, resolved)
-			-- script gốc đổi lại ảnh nền -> trả về ảnh của mình
-			pcall(function()
-				best:GetPropertyChangedSignal("Image"):Connect(function()
-					if best.Image ~= resolved then applyBackground(best, resolved) end
-				end)
-			end)
 		end
 	end)
 end
@@ -570,7 +906,7 @@ local function softenDecor(root)
 			bg.ImageColor3 = Color3.fromRGB(228, 216, 248)
 		end)
 		for _, o in ipairs(win:GetDescendants()) do
-			if o ~= bg and o ~= av and o ~= win then
+			if o ~= bg and o ~= av and o ~= win and not galaxyOwned[o] then
 				local isImg = o:IsA("ImageLabel") or o:IsA("ImageButton")
 				if isImg or o:IsA("Frame") or o:IsA("CanvasGroup") then
 					local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
@@ -647,57 +983,6 @@ local function swapLogos(root, asset)
 	end)
 end
 
---==================== thay nút âm dương nổi (ngoài cửa sổ hub) ====================
--- Nút bấm nổi để mở/đóng hub nằm ngoài cửa sổ nên swapLogos không với tới.
--- Thay mọi ảnh vuông cỡ nút nổi (26..190px) nằm ngoài cửa sổ hub bằng avatar.
-local outerDone = setmetatable({}, { __mode = "k" })
-
-local function swapOuter(root, asset)
-	if not asset then return end
-	local resolved = pickAsset(asset)
-	pcall(function()
-		local bg = bgTarget[root]
-		local win = bg and windowAnchorOf(bg, viewportArea()) or nil
-		local wpos, wsz = nil, nil
-		if win then
-			local okW = pcall(function() wpos, wsz = win.AbsolutePosition, win.AbsoluteSize end)
-			if not okW then wpos, wsz = nil, nil end
-		end
-		local av = avatarTarget[root]
-		for _, o in ipairs(root:GetDescendants()) do
-			if (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o ~= av and o ~= bg then
-				local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
-				if ok and sz and pos then
-					local inWin = false
-					if wpos and wsz then
-						local cx = pos.X + sz.X * 0.5
-						local cy = pos.Y + sz.Y * 0.5
-						if cx >= wpos.X - 8 and cx <= wpos.X + wsz.X + 8
-							and cy >= wpos.Y - 8 and cy <= wpos.Y + wsz.Y + 8 then
-							inWin = true
-						end
-					end
-					if not inWin then
-						if sz.X >= 26 and sz.X <= 190 and math.abs(sz.X - sz.Y) <= 10 then
-							if outerDone[o] ~= resolved then
-								outerDone[o] = resolved
-								warn("[aThuan] outer icon -> " .. o:GetFullName()
-									.. " size=" .. math.floor(sz.X) .. "x" .. math.floor(sz.Y))
-								applyAvatar(o, resolved)
-								pcall(function()
-									o:GetPropertyChangedSignal("Image"):Connect(function()
-										if o.Image ~= resolved then applyAvatar(o, resolved) end
-									end)
-								end)
-							end
-						end
-					end
-				end
-			end
-		end
-	end)
-end
-
 --==================== hook Instance.new ====================
 local hookOK = pcall(function()
 	local rawNew = Instance.new
@@ -705,8 +990,10 @@ local hookOK = pcall(function()
 	Instance.new = function(cls, parent, ...)
 		local inst = rawNew(cls, parent, ...)
 		pcall(function()
-			if typeof(inst) == "Instance" and inst:IsA("GuiObject") then
-				task.defer(function() pcall(themeTree, inst) end)
+			if typeof(inst) == "Instance" and inst:IsA("GuiObject") and not galaxyOwned[inst] then
+				task.defer(function()
+					if inst.Parent then pcall(themeObject, inst) end
+				end)
 			end
 		end)
 		return inst
@@ -760,7 +1047,7 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v8 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
+warn("[aThuan] patch DEB v9 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
 
 local loadOK, loadErr = pcall(function()
 	local src = game:HttpGet(CONFIG.Source)
@@ -772,29 +1059,79 @@ if not loadOK then
 	warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
 end
 
---==================== vòng quét giữ skin luôn mới ====================
-local function sweep()
+--==================== vòng quét giữ skin luôn mới (bản nhẹ) ====================
+-- Bản cũ quét GetDescendants toàn bộ mỗi 0.3s + chạy lại softenDecor/logo/outer -> tụt fps.
+-- Bản này: chỉ quét lại khi có object mới (bắt bằng DescendantAdded), phần nặng có giãn cách.
+local seen = setmetatable({}, { __mode = "k" })
+local guiState = setmetatable({}, { __mode = "k" })
+local watched = setmetatable({}, { __mode = "k" })
+local dirty = setmetatable({}, { __mode = "k" })
+local scannedOnce = setmetatable({}, { __mode = "k" })
+
+local function watchGui(g)
+	if watched[g] then return end
+	watched[g] = true
 	pcall(function()
-		for _, g in ipairs(CoreGui:GetChildren()) do
-			if g:IsA("ScreenGui") and not preexisting[g] then
-				themeTree(g)
-				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
-				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-				swapBackground(g, CONFIG.Background)
-				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+		g.DescendantAdded:Connect(function()
+			dirty[g] = true
+		end)
+	end)
+end
+
+local function sweepGui(g)
+	local st = guiState[g]
+	if not st then
+		st = { heavyAt = 0 }
+		guiState[g] = st
+	end
+
+	local desc = g:GetDescendants()
+	local newCount = 0
+	for i = 1, #desc do
+		local o = desc[i]
+		if not seen[o] then
+			seen[o] = true
+			newCount = newCount + 1
+			if o:IsA("GuiObject") and not galaxyOwned[o] then
+				pcall(themeObject, o)
+				if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+					pcall(fixTextObject, o)
+				end
 			end
 		end
+	end
+
+	local now = os.clock()
+	local needHeavy = (newCount > 0)
+		or (not galaxyTarget[g])
+		or (not bgTarget[g])
+		or (not avatarTarget[g])
+	if needHeavy and (now - st.heavyAt) >= 1.2 then
+		st.heavyAt = now
+		if avatarAsset2 then swapAvatar(g, avatarAsset2) end
+		applyGalaxy(g)
+		softenDecor(g)
+		if avatarAsset2 then
+			swapLogos(g, avatarAsset2)
+		end
+	end
+end
+
+local function sweep()
+	pcall(function()
+		local list = {}
+		for _, g in ipairs(CoreGui:GetChildren()) do list[#list + 1] = g end
 		local pg = LP:FindFirstChild("PlayerGui")
 		if pg then
-			for _, g in ipairs(pg:GetChildren()) do
-				if g:IsA("ScreenGui") and not preexisting[g] then
-					themeTree(g)
-					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
-					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-					swapBackground(g, CONFIG.Background)
-				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+			for _, g in ipairs(pg:GetChildren()) do list[#list + 1] = g end
+		end
+		for _, g in ipairs(list) do
+			if g:IsA("ScreenGui") and not preexisting[g] then
+				watchGui(g)
+				if dirty[g] or not scannedOnce[g] then
+					scannedOnce[g] = true
+					dirty[g] = false
+					sweepGui(g)
 				end
 			end
 		end
@@ -802,12 +1139,14 @@ local function sweep()
 end
 
 task.spawn(function()
-	for i = 1, 150 do
+	for i = 1, 40 do
 		sweep()
-		task.wait(0.3)
+		task.wait(0.25)
 	end
 	while true do
-		task.wait(2)
+		task.wait(1.5)
 		sweep()
 	end
 end)
+
+startGalaxyAnim()
