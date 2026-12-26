@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>aThuan BloxFruit | Check Key</title>
+<style>
+  body { margin:0; height:100vh; overflow:hidden; font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(115deg,#0a041c,#1e0d46 45%,#381770 75%,#0c285a);
+    display:flex; align-items:center; justify-content:center; color:#f0e6ff; }
+  .star { position:fixed; top:-10px; background:#fff; border-radius:50%;
+    pointer-events:none; animation:fall linear infinite; }
+  @keyframes fall { to { transform:translateY(110vh); } }
+  .box { background:rgba(10,4,28,.55); border:1px solid rgba(168,85,247,.4);
+    padding:40px 48px; border-radius:18px; text-align:center;
+    box-shadow:0 0 40px rgba(139,92,246,.35); backdrop-filter:blur(8px); z-index:2; }
+  h1 { margin:0 0 6px; font-size:26px;
+    background:linear-gradient(90deg,#a855f7,#22d3ee); -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent; }
+  p { margin:0 0 22px; color:#baa4e2; font-size:14px; }
+  input { width:280px; padding:12px 16px; border-radius:10px; border:1px solid #8b5cf6;
+    background:rgba(0,0,0,.35); color:#fff; outline:none; font-size:14px; }
+  button { margin-left:8px; padding:12px 22px; border:none; border-radius:10px;
+    background:linear-gradient(90deg,#8b5cf6,#22d3ee); color:#fff; font-weight:600;
+    cursor:pointer; font-size:14px; }
+  button:hover { filter:brightness(1.15); }
+  #res { margin-top:18px; min-height:22px; font-size:15px; }
+  .ok { color:#4ade80; } .bad { color:#f87171; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>⭐ aThuan BloxFruit</h1>
+  <p>Nhập key để kiểm tra hiệu lực</p>
+  <input id="key" placeholder="Boiz-XXXX-XXXX-XXXX">
+  <button onclick="check()">Check</button>
+  <div id="res"></div>
+</div>
+<script>
+const KEYS_URL = "https://raw.githubusercontent.com/<user>/<repo>/main/keys.json";
+for (let i = 0; i < 50; i++) {
+  const s = document.createElement("div");
+  s.className = "star";
+  const sz = 1 + Math.random() * 2.5;
+  s.style.width = s.style.height = sz + "px";
+  s.style.left = Math.random() * 100 + "vw";
+  s.style.opacity = 0.2 + Math.random() * 0.7;
+  s.style.animationDuration = (4 + Math.random() * 6) + "s";
+  s.style.animationDelay = -Math.random() * 8 + "s";
+  document.body.appendChild(s);
+}
+async function check() {
+  const k = document.getElementById("key").value.trim();
+  const r = document.getElementById("res");
+  if (!k) { r.className = "bad"; r.textContent = "Vui lòng nhập key!"; return; }
+  try {
+    const list = await (await fetch(KEYS_URL)).json();
+    if (Array.isArray(list) && list.includes(k)) {
+      r.className = "ok"; r.textContent = "✅ Key hợp lệ, cảm ơn bạn đã ủng hộ aThuan!";
+    } else {
+      r.className = "bad"; r.textContent = "❌ Key không hợp lệ hoặc đã hết hạn!";
+    }
+  } catch (e) {
+    r.className = "bad"; r.textContent = "Lỗi kết nối, thử lại sau!";
+  }
+}
+document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter"); });
+</script>
+</body>
+</html>
