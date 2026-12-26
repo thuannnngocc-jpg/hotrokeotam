@@ -12,6 +12,8 @@ local CONFIG = {
 	Avatar      = "",                                  -- "" = dùng ảnh avatar nhúng sẵn | hoặc "rbxassetid://123"
 	BrandWords  = { "yin", "yinhub", "yin hub", "yinhub.com" },
 	AvatarFile  = "aThuan_BloxFruit_avatar.jpg",
+	Link        = "https://fnote.net/notes/Anr60P",   -- link mới (thay cho link cũ)
+	OldLink     = "link4m.net/9010e5",                 -- link cũ nằm trong script gốc
 }
 
 local P = {
@@ -24,6 +26,26 @@ local P = {
 	text    = Color3.fromRGB(240, 230, 255),
 	textDim = Color3.fromRGB(186, 164, 226),
 }
+
+--==================== thay link cũ -> link mới ====================
+local NEW_LINK = CONFIG.Link
+local NEW_HOST = CONFIG.Link:gsub("^https?://", "")
+local OLD_PAT  = CONFIG.OldLink:gsub("%p", "%%%0")
+
+local function fixLink(s)
+	if type(s) ~= "string" or s == "" then return s end
+	if not s:find(CONFIG.OldLink, 1, true) then return s end
+	local out = s:gsub("https?://" .. OLD_PAT, NEW_LINK)
+	out = out:gsub(OLD_PAT, NEW_HOST)
+	return out
+end
+
+local function fixTextObject(o)
+	local ok, t = pcall(function() return o.Text end)
+	if ok and type(t) == "string" and t:find(CONFIG.OldLink, 1, true) then
+		pcall(function() o.Text = fixLink(t) end)
+	end
+end
 
 --==================== utils màu ====================
 local function rgb2hsv(c)
@@ -122,17 +144,28 @@ local avatarAsset = nil
 local function resolveAvatar()
 	if CONFIG.Avatar ~= "" then return CONFIG.Avatar end
 	if avatarAsset then return avatarAsset end
-	local ok = pcall(function()
-		if type(writefile) == "function" and type(getcustomasset) == "function" then
-			if type(isfile) ~= "function" or not isfile(CONFIG.AvatarFile) then
-				writefile(CONFIG.AvatarFile, b64decode(AVATAR_B64))
+	pcall(function()
+		local fname = CONFIG.AvatarFile
+		if type(writefile) == "function" then
+			local exists = false
+			if type(isfile) == "function" then
+				pcall(function() exists = isfile(fname) end)
 			end
-			local a = getcustomasset(CONFIG.AvatarFile)
-			if type(a) == "string" and a ~= "" then avatarAsset = a end
+			if not exists then
+				pcall(function() writefile(fname, b64decode(AVATAR_B64)) end)
+			end
+		end
+		if type(getcustomasset) == "function" then
+			local ok, a = pcall(getcustomasset, fname)
+			if ok and type(a) == "string" and a ~= "" then avatarAsset = a return end
+			ok, a = pcall(getcustomasset, "workspace/" .. fname)
+			if ok and type(a) == "string" and a ~= "" then avatarAsset = a return end
 		end
 	end)
-	if ok and avatarAsset then return avatarAsset end
-	return nil
+	if not avatarAsset then
+		warn("[aThuan BloxFruit] khong doc duoc file avatar - dat CONFIG.Avatar = 'rbxassetid://...'")
+	end
+	return avatarAsset
 end
 
 --==================== skin từng object ====================
@@ -188,12 +221,14 @@ local function themeObject(o)
 
 	elseif o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
 		if brandMatch(o.Text) then o.Text = CONFIG.Name end
+		fixTextObject(o)
 		local tc = o.TextColor3
 		if not isOurColor(tc) then o.TextColor3 = tintText(tc) end
 		if o.TextStrokeTransparency < 1 then o.TextStrokeColor3 = P.violet2 end
 		pcall(function()
 			o:GetPropertyChangedSignal("Text"):Connect(function()
 				if brandMatch(o.Text) then o.Text = CONFIG.Name end
+				fixTextObject(o)
 			end)
 		end)
 
@@ -217,26 +252,97 @@ local function themeTree(root)
 	end
 end
 
--- thay avatar: các ImageLabel vuông ở khu vực header
+--==================== thay avatar ====================
+-- Chọn đúng 1 ảnh vuông ở góc trên của cửa sổ hub làm avatar,
+-- giữ nguyên nó kể cả khi script gốc set lại ảnh.
+local avatarTarget = setmetatable({}, { __mode = "k" })
+
+local function viewportArea()
+	local ok, vs = pcall(function() return workspace.CurrentCamera.ViewportSize end)
+	if ok and vs then return vs.X * vs.Y end
+	return 0
+end
+
+local function windowAnchorOf(o, vpArea)
+	local anchor = nil
+	local p = o
+	local guard = 0
+	while p and guard < 30 do
+		local ok, isGui = pcall(function() return p:IsA("GuiObject") end)
+		if not ok or not isGui then break end
+		local ok2, sz = pcall(function() return p.AbsoluteSize end)
+		if ok2 and sz then
+			local a = sz.X * sz.Y
+			if vpArea > 0 and a > 0 and a <= vpArea * 0.72 then anchor = p end
+		end
+		p = p.Parent
+		guard = guard + 1
+	end
+	return anchor or o
+end
+
+local function avatarScore(o, vpArea)
+	local name = string.lower(tostring(o.Name))
+	local hinted = (name:find("avatar") or name:find("logo") or name:find("profile")
+		or name:find("brand") or name:find("hub")) ~= nil
+	if o:IsA("ImageButton") and not hinted then return nil end
+	if name:find("close") or name:find("exit") or name:find("minimiz") or name:find("setting") then return nil end
+
+	local ok1, sz = pcall(function() return o.AbsoluteSize end)
+	local ok2, pos = pcall(function() return o.AbsolutePosition end)
+	if not (ok1 and ok2 and sz and pos) then return nil end
+	if sz.X < 24 or sz.X > 220 then return nil end
+	local ratio = sz.X / math.max(1, sz.Y)
+	if ratio < 0.7 or ratio > 1.42 then return nil end
+
+	local anchor = windowAnchorOf(o, vpArea)
+	local ok3, apos = pcall(function() return anchor.AbsolutePosition end)
+	local relX, relY = pos.X, pos.Y
+	if ok3 and apos then
+		relX = pos.X - apos.X
+		relY = pos.Y - apos.Y
+	end
+	if relY < -12 or relY > 170 then return nil end
+	if relX < -12 then return nil end
+
+	local score = 40 + math.min(sz.X, 140) - relY * 0.35 - relX * 0.02
+	if hinted then score = score + 400 end
+	return score
+end
+
+local function applyAvatar(o, asset)
+	pcall(function()
+		o.Image = asset
+		o.ImageColor3 = Color3.new(1, 1, 1)
+		o.ImageTransparency = 0
+	end)
+end
+
 local function swapAvatar(root, asset)
 	if not asset then return end
 	pcall(function()
-		local rp, rs = Vector2.new(0, 0), Vector2.new(1e6, 1e6)
-		pcall(function()
-			if root.AbsolutePosition then rp = root.AbsolutePosition end
-			if root.AbsoluteSize then rs = root.AbsoluteSize end
-		end)
+		local cur = avatarTarget[root]
+		if cur and cur.Parent then
+			if cur.Image ~= asset then applyAvatar(cur, asset) end
+			return
+		end
+		local best, bestScore = nil, -1e9
+		local vpArea = viewportArea()
 		for _, o in ipairs(root:GetDescendants()) do
-			if o:IsA("ImageLabel") and o.Image ~= asset then
-				local sz = o.AbsoluteSize
-				local ratio = sz.X / math.max(1, sz.Y)
-				local nearTop = (o.AbsolutePosition.Y - rp.Y) < math.max(140, rs.Y * 0.25)
-				if sz.X >= 26 and ratio > 0.72 and ratio < 1.38 and nearTop then
-					o.Image = asset
-					o.ImageColor3 = Color3.new(1, 1, 1)
-					o.ImageTransparency = 0
-				end
+			if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+				local sc = avatarScore(o, vpArea)
+				if sc and sc > bestScore then best, bestScore = o, sc end
 			end
+		end
+		if best then
+			avatarTarget[root] = best
+			applyAvatar(best, asset)
+			-- script gốc đổi lại ảnh -> trả về avatar của mình
+			pcall(function()
+				best:GetPropertyChangedSignal("Image"):Connect(function()
+					if best.Image ~= asset then applyAvatar(best, asset) end
+				end)
+			end)
 		end
 	end)
 end
@@ -275,6 +381,32 @@ pcall(function()
 	if getgenv then getgenv().Key = CONFIG.Key end
 end)
 
+--==================== chặn link cũ ở copy / mở link ====================
+pcall(function()
+	local gv = (type(getgenv) == "function" and getgenv()) or _G
+	if type(gv) ~= "table" then return end
+	for _, nm in ipairs({ "setclipboard", "toclipboard", "openbrowser" }) do
+		local f = gv[nm]
+		if type(f) == "function" then
+			local w = function(a, ...)
+				if type(a) == "string" then a = fixLink(a) end
+				return f(a, ...)
+			end
+			pcall(function() gv[nm] = w end)
+			if type(_G) == "table" and _G ~= gv then pcall(function() _G[nm] = w end) end
+		end
+	end
+	local rawLS = gv.loadstring
+	if type(rawLS) == "function" then
+		pcall(function()
+			gv.loadstring = function(src, ...)
+				if type(src) == "string" then src = fixLink(src) end
+				return rawLS(src, ...)
+			end
+		end)
+	end
+end)
+
 local avatarAsset2 = resolveAvatar()
 
 local loadOK, loadErr = pcall(function()
@@ -293,6 +425,7 @@ local function sweep()
 		for _, g in ipairs(CoreGui:GetChildren()) do
 			if g:IsA("ScreenGui") and not preexisting[g] then
 				themeTree(g)
+				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 			end
 		end
@@ -301,6 +434,7 @@ local function sweep()
 			for _, g in ipairs(pg:GetChildren()) do
 				if g:IsA("ScreenGui") and not preexisting[g] then
 					themeTree(g)
+					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 				end
 			end
