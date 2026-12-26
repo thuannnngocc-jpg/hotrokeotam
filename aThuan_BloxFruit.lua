@@ -803,9 +803,7 @@ do
 	end)
 end
 
-pcall(function()
-	if getgenv then getgenv().Key = CONFIG.Key end
-end)
+-- key se duoc set sau khi qua key gate (check keys.json tren GitHub)
 
 --==================== chặn link cũ ở copy / mở link ====================
 pcall(function()
@@ -837,14 +835,152 @@ local avatarAsset2 = resolveAvatar()
 
 warn("[aThuan] patch DEB v8 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
 
-local loadOK, loadErr = pcall(function()
-	local src = game:HttpGet(CONFIG.Source)
-	local fn = loadstring(src)
-	if type(fn) ~= "function" then error("loadstring failed") end
-	fn()
-end)
-if not loadOK then
-	warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+--==================== key gate: check key tu keys.json tren GitHub ====================
+local KEYS_URL = "https://raw.githubusercontent.com/thuannnngocc-jpg/hotrokeotam/main/keys.json"
+
+local function fetchKeyList()
+	local ok, res = pcall(function() return game:HttpGet(KEYS_URL) end)
+	if not ok or type(res) ~= "string" or res == "" then return nil end
+	local ok2, data = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(res)
+	end)
+	if not ok2 or type(data) ~= "table" then return nil end
+	if type(data.keys) == "table" then return data.keys end
+	return data
+end
+
+local function keyInList(k, list)
+	for _, v in ipairs(list) do
+		if tostring(v) == k then return true end
+	end
+	return false
+end
+
+local function keyGate()
+	local parent = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui")
+	local gui, box, btn, msg
+	local okUI = pcall(function()
+		gui = Instance.new("ScreenGui")
+		gui.Name = "aThuanKeyGate"
+		gui.ResetOnSpawn = false
+		gui.Parent = parent
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.new(0, 340, 0, 180)
+		frame.Position = UDim2.new(0.5, -170, 0.5, -90)
+		frame.BackgroundColor3 = P.bgDark
+		frame.BorderSizePixel = 0
+		frame.Parent = gui
+		local fc = Instance.new("UICorner")
+		fc.CornerRadius = UDim.new(0, 12)
+		fc.Parent = frame
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -20, 0, 30)
+		title.Position = UDim2.new(0, 10, 0, 8)
+		title.BackgroundTransparency = 1
+		title.Text = "aThuan BloxFruit - Nhap Key"
+		title.TextColor3 = P.violet2
+		title.Font = Enum.Font.GothamBold
+		title.TextSize = 16
+		title.Parent = frame
+		box = Instance.new("TextBox")
+		box.Size = UDim2.new(1, -40, 0, 36)
+		box.Position = UDim2.new(0, 20, 0, 48)
+		box.BackgroundColor3 = P.bgMid
+		box.TextColor3 = P.text
+		box.PlaceholderText = "Nhap key cua ban..."
+		box.PlaceholderColor3 = P.textDim
+		box.Text = ""
+		box.Font = Enum.Font.Gotham
+		box.TextSize = 14
+		box.ClearTextOnFocus = false
+		box.Parent = frame
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = UDim.new(0, 8)
+		bc.Parent = box
+		btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, -40, 0, 36)
+		btn.Position = UDim2.new(0, 20, 0, 96)
+		btn.BackgroundColor3 = P.violet
+		btn.TextColor3 = P.text
+		btn.Text = "Check Key"
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 15
+		btn.Parent = frame
+		local btnc = Instance.new("UICorner")
+		btnc.CornerRadius = UDim.new(0, 8)
+		btnc.Parent = btn
+		msg = Instance.new("TextLabel")
+		msg.Size = UDim2.new(1, -20, 0, 20)
+		msg.Position = UDim2.new(0, 10, 0, 142)
+		msg.BackgroundTransparency = 1
+		msg.Text = "Lay key tai: thuannnngocc-jpg.github.io/hotrokeotam"
+		msg.TextColor3 = P.textDim
+		msg.Font = Enum.Font.Gotham
+		msg.TextSize = 11
+		msg.Parent = frame
+	end)
+	if not okUI then return nil end
+
+	local entered, submit = nil, false
+	pcall(function()
+		btn.MouseButton1Click:Connect(function()
+			entered = box.Text
+			submit = true
+		end)
+		box.FocusLost:Connect(function(enter)
+			if enter then
+				entered = box.Text
+				submit = true
+			end
+		end)
+	end)
+
+	while true do
+		submit = false
+		entered = nil
+		local t0 = os.clock()
+		while not submit and os.clock() - t0 < 600 do task.wait(0.1) end
+		if not submit then
+			return nil
+		end
+		local k = (tostring(entered or ""):gsub("^%s+", "")):gsub("%s+$", "")
+		if k == "" then
+			msg.Text = "Chua nhap key!"
+			msg.TextColor3 = P.text
+		else
+			msg.Text = "Dang check key..."
+			local list = fetchKeyList()
+			if list and keyInList(k, list) then
+				msg.Text = "Key hop le! Dang vao script..."
+				msg.TextColor3 = P.cyan
+				task.wait(0.5)
+				pcall(function() gui:Destroy() end)
+				return k
+			else
+				msg.Text = "Key sai hoac het han! Nhap lai."
+				msg.TextColor3 = Color3.fromRGB(255, 90, 90)
+				box.Text = ""
+			end
+		end
+	end
+end
+
+local gateKey = keyGate()
+if gateKey then
+	pcall(function()
+		if getgenv then getgenv().Key = gateKey end
+	end)
+	local loadOK, loadErr = pcall(function()
+		local src = game:HttpGet(CONFIG.Source)
+		local fn = loadstring(src)
+		if type(fn) ~= "function" then error("loadstring failed") end
+		fn()
+	end)
+	if not loadOK then
+		warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+	end
+else
+	warn("[aThuan BloxFruit] chua xac minh key - khong load script")
 end
 
 --==================== vòng quét giữ skin luôn mới ====================
