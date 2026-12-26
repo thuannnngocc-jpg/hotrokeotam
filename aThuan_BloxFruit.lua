@@ -257,6 +257,7 @@ end
 -- Chọn đúng 1 ảnh vuông ở góc trên của cửa sổ hub làm avatar,
 -- giữ nguyên nó kể cả khi script gốc set lại ảnh.
 local avatarTarget = setmetatable({}, { __mode = "k" })
+local dbgOnce = {}
 
 local function viewportArea()
 	local ok, vs = pcall(function() return workspace.CurrentCamera.ViewportSize end)
@@ -311,20 +312,89 @@ local function avatarScore(o, vpArea)
 	return score
 end
 
+--==================== tự dò URL ảnh load được ====================
+-- Ảnh mới up thường là Decal & để private -> ImageLabel không load được trong game
+-- => thử lần lượt: rbxassetid:// -> rbxthumb:// (thumbnail công khai) -> link asset
+local assetCache = {}
+local function assetCandidates(asset)
+	local s = tostring(asset or "")
+	local id = s:match("^%s*(%d+)%s*$") or s:match("rbxassetid://(%d+)") or s:match("[?&]id=(%d+)")
+	if not id then return { s } end
+	return {
+		"rbxassetid://" .. id,
+		"rbxthumb://type=Asset&id=" .. id .. "&w=420&h=420",
+		"https://www.roblox.com/asset/?id=" .. id,
+	}
+end
+
+local function pickAsset(asset)
+	if not asset or asset == "" then return asset end
+	if tostring(asset):find("^rbxthumb://") or tostring(asset):find("^https?://") then return asset end
+	local hit = assetCache[asset]
+	if hit then return hit end
+	local list = assetCandidates(asset)
+	local chosen = list[1]
+	if #list > 1 then
+		local parent = nil
+		pcall(function()
+			parent = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui")
+		end)
+		if parent then
+			local pg = Instance.new("ScreenGui")
+			pg.Name = "aThuanProbe"
+			pg.IgnoreGuiInset = true
+			local okP = pcall(function() pg.Parent = parent end)
+			local im = Instance.new("ImageLabel")
+			im.Size = UDim2.fromOffset(2, 2)
+			im.BackgroundTransparency = 1
+			im.ImageTransparency = 1
+			im.Parent = pg
+			for _, url in ipairs(list) do
+				im.Image = url
+				local status = nil
+				pcall(function()
+					game:GetService("ContentProvider"):PreloadAsync({ im }, function(_, st)
+						status = st
+					end)
+				end)
+				warn("[aThuan] probe " .. url .. " -> " .. tostring(status))
+				if status == Enum.AssetFetchStatus.Success then
+					chosen = url
+					break
+				end
+			end
+			pcall(function() pg:Destroy() end)
+		end
+	end
+	assetCache[asset] = chosen
+	warn("[aThuan] dung anh: " .. tostring(chosen) .. " (tu " .. tostring(asset) .. ")")
+	return chosen
+end
+
 local function applyAvatar(o, asset)
+	asset = pickAsset(asset)
 	pcall(function()
 		o.Image = asset
 		o.ImageColor3 = Color3.new(1, 1, 1)
 		o.ImageTransparency = 0
 	end)
+	pcall(function()
+		local cp = game:GetService("ContentProvider")
+		task.spawn(function()
+			cp:PreloadAsync({ o }, function(a, b)
+				warn("[aThuan] avatar fetch: " .. tostring(a) .. " | " .. tostring(b))
+			end)
+		end)
+	end)
 end
 
 local function swapAvatar(root, asset)
 	if not asset then return end
+	local resolved = pickAsset(asset)
 	pcall(function()
 		local cur = avatarTarget[root]
 		if cur and cur.Parent then
-			if cur.Image ~= asset then applyAvatar(cur, asset) end
+			if cur.Image ~= resolved then applyAvatar(cur, resolved) end
 			return
 		end
 		local best, bestScore = nil, -1e9
@@ -335,13 +405,21 @@ local function swapAvatar(root, asset)
 				if sc and sc > bestScore then best, bestScore = o, sc end
 			end
 		end
+		if not best and not avatarTarget[root] then
+			if not dbgOnce.avatarNone then
+				dbgOnce.avatarNone = true
+				warn("[aThuan] avatar: khong tim thay ImageLabel phu hop trong " .. root:GetFullName())
+			end
+		end
 		if best then
 			avatarTarget[root] = best
-			applyAvatar(best, asset)
+			warn("[aThuan] avatar -> " .. best:GetFullName()
+				.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
+			applyAvatar(best, resolved)
 			-- script gốc đổi lại ảnh -> trả về avatar của mình
 			pcall(function()
 				best:GetPropertyChangedSignal("Image"):Connect(function()
-					if best.Image ~= asset then applyAvatar(best, asset) end
+					if best.Image ~= resolved then applyAvatar(best, resolved) end
 				end)
 			end)
 		end
@@ -388,6 +466,7 @@ local function bgScore(o, vpArea)
 end
 
 local function applyBackground(o, asset)
+	asset = pickAsset(asset)
 	pcall(function()
 		if o.Image ~= asset then o.Image = asset end
 		o.ImageColor3 = Color3.new(1, 1, 1)
@@ -397,10 +476,11 @@ end
 
 local function swapBackground(root, asset)
 	if not asset or asset == "" then return end
+	local resolved = pickAsset(asset)
 	pcall(function()
 		local cur = bgTarget[root]
 		if cur and cur.Parent then
-			if cur.Image ~= asset then applyBackground(cur, asset) end
+			if cur.Image ~= resolved then applyBackground(cur, resolved) end
 			return
 		end
 		local best, bestScore = nil, -1e9
@@ -412,13 +492,21 @@ local function swapBackground(root, asset)
 				if sc and sc > bestScore then best, bestScore = o, sc end
 			end
 		end
+		if not best and not bgTarget[root] then
+			if not dbgOnce.bgNone then
+				dbgOnce.bgNone = true
+				warn("[aThuan] bg: khong tim thay ImageLabel nen ~2:1 trong " .. root:GetFullName())
+			end
+		end
 		if best then
 			bgTarget[root] = best
-			applyBackground(best, asset)
+			warn("[aThuan] bg -> " .. best:GetFullName()
+				.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
+			applyBackground(best, resolved)
 			-- script gốc đổi lại ảnh nền -> trả về ảnh của mình
 			pcall(function()
 				best:GetPropertyChangedSignal("Image"):Connect(function()
-					if best.Image ~= asset then applyBackground(best, asset) end
+					if best.Image ~= resolved then applyBackground(best, resolved) end
 				end)
 			end)
 		end
@@ -486,6 +574,8 @@ pcall(function()
 end)
 
 local avatarAsset2 = resolveAvatar()
+
+warn("[aThuan] patch DEB v6 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
 
 local loadOK, loadErr = pcall(function()
 	local src = game:HttpGet(CONFIG.Source)
