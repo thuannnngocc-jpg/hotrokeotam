@@ -64,7 +64,7 @@ async function check() {
     r.className = "bad"; r.textContent = "Lỗi kết nối, thử lại sau!";
   }
 }
-document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter"); });
+document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter") check(); });
 </script>
 </body>
 </html>
