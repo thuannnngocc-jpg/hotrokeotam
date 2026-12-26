@@ -513,6 +513,81 @@ local function swapBackground(root, asset)
 	end)
 end
 
+--==================== GALAXY: gradient + sao lấp lánh rơi ====================
+-- Thay ảnh nền tĩnh bằng nền galaxy gradient + các ngôi sao nhỏ rơi lấp lánh.
+local TweenSvc = game:GetService("TweenService")
+
+local function startStars(layer)
+	local rng = Random.new()
+	for _, s in ipairs(layer:GetChildren()) do
+		if s:IsA("Frame") then
+			task.spawn(function()
+				while s.Parent do
+					local x = rng:NextNumber(0, 1)
+					local dur = rng:NextNumber(4, 9)
+					s.Position = UDim2.fromScale(x, -0.05)
+					local tw1 = TweenService:Create(s, TweenInfo.new(dur, Enum.EasingStyle.Linear),
+						{ Position = UDim2.fromScale(x + rng:NextNumber(-0.06, 0.06), 1.05) })
+					local tw2 = TweenService:Create(s,
+						TweenInfo.new(dur / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+						{ BackgroundTransparency = rng:NextNumber(0.5, 0.9) })
+					tw1:Play(); tw2:Play()
+					tw1.Completed:Wait()
+				end
+			end)
+		end
+	end
+end
+
+local function applyGalaxy(root)
+	pcall(function()
+		local bg = bgTarget[root]
+		if not bg or not bg.Parent then return end
+		-- tắt ảnh nền cũ, sơn nền galaxy gradient
+		pcall(function()
+			bg.Image = ""
+			bg.ImageTransparency = 1
+			bg.BackgroundTransparency = 0
+			bg.BackgroundColor3 = P.bgDark
+		end)
+		if not bg:FindFirstChild("aThuanGalaxy") then
+			local g = Instance.new("UIGradient")
+			g.Name = "aThuanGalaxy"
+			g.Rotation = 115
+			g.Color = ColorSequence.new({
+				NumberSequenceKeypoint.new(0.00, P.bgDark),
+				NumberSequenceKeypoint.new(0.45, P.bgMid),
+				NumberSequenceKeypoint.new(0.75, P.bgHi),
+				NumberSequenceKeypoint.new(1.00, Color3.fromRGB(12, 40, 90)),
+			})
+			g.Parent = bg
+		end
+		if not bg:FindFirstChild("aThuanStars") then
+			local layer = Instance.new("Frame")
+			layer.Name = "aThuanStars"
+			layer.BackgroundTransparency = 1
+			layer.Size = UDim2.fromScale(1, 1)
+			layer.ZIndex = 5
+			layer.Parent = bg
+			local rng = Random.new()
+			for _ = 1, 45 do
+				local s = Instance.new("Frame")
+				local size = rng:NextNumber(1.5, 3.5)
+				s.Size = UDim2.fromOffset(size, size)
+				s.BackgroundColor3 = Color3.new(1, 1, 1)
+				s.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
+				s.BorderSizePixel = 0
+				s.ZIndex = 5
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(1, 0)
+				c.Parent = s
+				s.Parent = layer
+			end
+			startStars(layer)
+		end
+	end)
+end
+
 --==================== dọn mảng tối xoay nghiêng phủ lên ảnh nền ====================
 -- Giao diện gốc có 1 mảng tối xoay nghiêng rất to nằm đè lên ảnh nền -> che gần
 -- hết ảnh mới. Làm nó gần như trong suốt, giữ lại quầng tối nhẹ cho chữ dễ đọc.
@@ -780,9 +855,9 @@ local function sweep()
 				themeTree(g)
 				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-				swapBackground(g, CONFIG.Background)
+				applyGalaxy(g)
 				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+				if avatarAsset2 then swapLogos(g, avatarAsset2) end -- bo swapOuter: khong doi icon client
 			end
 		end
 		local pg = LP:FindFirstChild("PlayerGui")
@@ -792,9 +867,9 @@ local function sweep()
 					themeTree(g)
 					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-					swapBackground(g, CONFIG.Background)
+					applyGalaxy(g)
 				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+				if avatarAsset2 then swapLogos(g, avatarAsset2) end -- bo swapOuter: khong doi icon client
 				end
 			end
 		end
