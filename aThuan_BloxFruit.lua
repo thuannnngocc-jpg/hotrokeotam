@@ -9,7 +9,8 @@ local CONFIG = {
 	Name        = "aThuan BloxFruit",
 	Key         = "Boiz-TW9Y3-TYU25-HNJSY",          -- key của script
 	Source      = "https://raw.githubusercontent.com/Lboydz/script/refs/heads/main/yinhub-keyless.lua",
-	Avatar      = "",                                  -- "" = dùng ảnh avatar nhúng sẵn | hoặc "rbxassetid://123"
+	Avatar      = "rbxassetid://94936326411749",        -- "" = dùng ảnh avatar nhúng sẵn | hoặc "rbxassetid://123"
+	Background  = "rbxassetid://127124359042208",        -- ảnh nền cửa sổ hub (thay ảnh người đánh đàn), tỉ lệ 1600:800
 	BrandWords  = { "yin", "yinhub", "yin hub", "yinhub.com" },
 	AvatarFile  = "aThuan_BloxFruit_avatar.jpg",
 	Link        = "https://fnote.net/notes/Anr60P",   -- link mới (thay cho link cũ)
@@ -347,6 +348,83 @@ local function swapAvatar(root, asset)
 	end)
 end
 
+--==================== thay ảnh nền cửa sổ hub ====================
+-- Ảnh nền cũ (người đánh đàn) nằm trong cửa sổ hub, tỉ lệ ngang ~2:1.
+-- Tìm ImageLabel/ImageButton lớn nhất có tỉ lệ ~2:1 nằm trong cửa sổ rồi đè ảnh mới lên.
+local bgTarget = setmetatable({}, { __mode = "k" })
+
+local function bgScore(o, vpArea)
+	if not (o:IsA("ImageLabel") or o:IsA("ImageButton")) then return nil end
+	local ok1, sz = pcall(function() return o.AbsoluteSize end)
+	local ok2, pos = pcall(function() return o.AbsolutePosition end)
+	if not (ok1 and ok2 and sz and pos) then return nil end
+	if sz.X < 180 or sz.Y < 90 then return nil end
+	local ratio = sz.X / math.max(1, sz.Y)
+	if ratio < 1.45 or ratio > 2.7 then return nil end
+	local anchor = windowAnchorOf(o, vpArea)
+	local ok3, asz = pcall(function() return anchor.AbsoluteSize end)
+	if not (ok3 and asz and asz.X > 0 and asz.Y > 0) then return nil end
+	local cover
+	if anchor == o then
+		-- ảnh này chính là cửa sổ (ImageLabel làm nền cửa sổ luôn)
+		if vpArea <= 0 then return nil end
+		local frac = (sz.X * sz.Y) / vpArea
+		if frac < 0.08 or frac > 0.8 then return nil end
+		cover = 1
+	else
+		cover = (sz.X * sz.Y) / (asz.X * asz.Y)
+		if cover < 0.3 then return nil end
+	end
+	local ok4, szA = pcall(function() return anchor.AbsoluteSize end)
+	if not ok4 or not szA then return nil end
+	-- ảnh nền phải nằm gọn trong cửa sổ (không phải ảnh trang trí ngoài)
+	local ok5, apos = pcall(function() return anchor.AbsolutePosition end)
+	if ok5 and apos then
+		if pos.X < apos.X - 8 or pos.Y < apos.Y - 8 then return nil end
+		if pos.X + sz.X > apos.X + szA.X + 8 then return nil end
+		if pos.Y + sz.Y > apos.Y + szA.Y + 8 then return nil end
+	end
+	return cover * 1000 + sz.X * sz.Y * 0.0001
+end
+
+local function applyBackground(o, asset)
+	pcall(function()
+		if o.Image ~= asset then o.Image = asset end
+		o.ImageColor3 = Color3.new(1, 1, 1)
+		o.ImageTransparency = 0
+	end)
+end
+
+local function swapBackground(root, asset)
+	if not asset or asset == "" then return end
+	pcall(function()
+		local cur = bgTarget[root]
+		if cur and cur.Parent then
+			if cur.Image ~= asset then applyBackground(cur, asset) end
+			return
+		end
+		local best, bestScore = nil, -1e9
+		local vpArea = viewportArea()
+		local av = avatarTarget[root]
+		for _, o in ipairs(root:GetDescendants()) do
+			if o ~= av then
+				local sc = bgScore(o, vpArea)
+				if sc and sc > bestScore then best, bestScore = o, sc end
+			end
+		end
+		if best then
+			bgTarget[root] = best
+			applyBackground(best, asset)
+			-- script gốc đổi lại ảnh nền -> trả về ảnh của mình
+			pcall(function()
+				best:GetPropertyChangedSignal("Image"):Connect(function()
+					if best.Image ~= asset then applyBackground(best, asset) end
+				end)
+			end)
+		end
+	end)
+end
+
 --==================== hook Instance.new ====================
 local hookOK = pcall(function()
 	local rawNew = Instance.new
@@ -427,6 +505,7 @@ local function sweep()
 				themeTree(g)
 				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
+				swapBackground(g, CONFIG.Background)
 			end
 		end
 		local pg = LP:FindFirstChild("PlayerGui")
@@ -436,6 +515,7 @@ local function sweep()
 					themeTree(g)
 					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
+					swapBackground(g, CONFIG.Background)
 				end
 			end
 		end
