@@ -9,7 +9,7 @@ local TweenSvc = game:GetService("TweenService")
 local HttpSvc  = game:GetService("HttpService")
 
 -- ---------- CẤU HÌNH ----------
-local KEYS_URL     = "https://raw.githubusercontent.com/<user>/<repo>/main/keys.json"
+local KEYS_URL     = "https://raw.githubusercontent.com/thuannnngocc-jpg/hotrokeotam/main/keys.json"
 local CURRENT_KEY  = "Boiz-TW9Y3-TYU25-HNJSY"
 local PAGE_URL     = "https://<user>.github.io/<repo>/"  -- trang check key
 
