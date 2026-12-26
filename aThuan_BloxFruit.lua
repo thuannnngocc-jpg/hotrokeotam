@@ -9,7 +9,7 @@ local CONFIG = {
 	Name        = "aThuan BloxFruit",
 	Key         = "Boiz-TW9Y3-TYU25-HNJSY",          -- key của script
 	Source      = "https://raw.githubusercontent.com/Lboydz/script/refs/heads/main/yinhub-keyless.lua",
-	Avatar      = "rbxassetid://94936326411749",        -- "" = dùng ảnh avatar nhúng sẵn | hoặc "rbxassetid://123"
+	Avatar      = "rbxthumb://type=Asset&id=127124359042208&w=420&h=420",  -- avatar mới = ảnh nền mới (cắt vuông)
 	Background  = "rbxassetid://127124359042208",        -- ảnh nền cửa sổ hub (thay ảnh người đánh đàn), tỉ lệ 1600:800
 	BrandWords  = { "yin", "yinhub", "yin hub", "yinhub.com" },
 	AvatarFile  = "aThuan_BloxFruit_avatar.jpg",
@@ -513,6 +513,140 @@ local function swapBackground(root, asset)
 	end)
 end
 
+--==================== dọn mảng tối xoay nghiêng phủ lên ảnh nền ====================
+-- Giao diện gốc có 1 mảng tối xoay nghiêng rất to nằm đè lên ảnh nền -> che gần
+-- hết ảnh mới. Làm nó gần như trong suốt, giữ lại quầng tối nhẹ cho chữ dễ đọc.
+local softDone = setmetatable({}, { __mode = "k" })
+
+local function hasInteractive(o)
+	local ok, desc = pcall(function() return o:GetDescendants() end)
+	if not ok or not desc then return false end
+	for _, d in ipairs(desc) do
+		if d:IsA("GuiButton") or d:IsA("TextBox") or d:IsA("ScrollingFrame") then
+			return true
+		end
+	end
+	return false
+end
+
+local function fadeDeco(o)
+	pcall(function()
+		if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+			o.ImageTransparency = math.max(o.ImageTransparency, 0.93)
+		else
+			o.BackgroundTransparency = math.max(o.BackgroundTransparency, 0.93)
+		end
+	end)
+	pcall(function()
+		local g = o:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.93),
+				NumberSequenceKeypoint.new(1, 0.93),
+			})
+		end
+	end)
+	pcall(function()
+		local s = o:FindFirstChildOfClass("UIStroke")
+		if s then s.Transparency = math.max(s.Transparency, 0.93) end
+	end)
+end
+
+local function softenDecor(root)
+	pcall(function()
+		local bg = bgTarget[root]
+		if not bg or not bg.Parent then return end
+		local vpArea = viewportArea()
+		local win = windowAnchorOf(bg, vpArea)
+		if not win then return end
+		local wsz, wpos = win.AbsoluteSize, win.AbsolutePosition
+		if not wsz or not wpos then return end
+		local warea = wsz.X * wsz.Y
+		if warea <= 0 then return end
+		local av = avatarTarget[root]
+		-- ảnh nền: phủ kín cửa sổ, không kéo giãn méo; hơi trầm lại cho chữ nổi
+		pcall(function()
+			if bg.ScaleType ~= Enum.ScaleType.Crop then bg.ScaleType = Enum.ScaleType.Crop end
+			bg.ImageColor3 = Color3.fromRGB(228, 216, 248)
+		end)
+		for _, o in ipairs(win:GetDescendants()) do
+			if o ~= bg and o ~= av and o ~= win then
+				local isImg = o:IsA("ImageLabel") or o:IsA("ImageButton")
+				if isImg or o:IsA("Frame") or o:IsA("CanvasGroup") then
+					local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
+					if ok and sz and pos then
+						local area = sz.X * sz.Y
+						local rot = 0
+						pcall(function() rot = math.abs(o.Rotation or 0) end)
+						local tr = isImg and o.ImageTransparency or o.BackgroundTransparency
+						-- diện tích phần giao với cửa sổ (mảng xoay nghiêng thường tràn ra ngoài)
+						local ix0 = math.max(pos.X, wpos.X)
+						local iy0 = math.max(pos.Y, wpos.Y)
+						local ix1 = math.min(pos.X + sz.X, wpos.X + wsz.X)
+						local iy1 = math.min(pos.Y + sz.Y, wpos.Y + wsz.Y)
+						local inter = math.max(0, ix1 - ix0) * math.max(0, iy1 - iy0)
+						local notFullScreen = vpArea <= 0 or area <= vpArea * 0.55
+						local deco = notFullScreen and tr < 0.8 and inter >= warea * 0.06 and (
+							(rot >= 2.5 and area >= warea * 0.05)
+							or (area >= warea * 0.22 and inter >= warea * 0.10)
+						)
+						if deco and not hasInteractive(o) then
+							if not softDone[o] then
+								softDone[o] = true
+								warn("[aThuan] deco -> " .. o:GetFullName()
+									.. " rot=" .. string.format("%.0f", rot)
+									.. " size=" .. math.floor(sz.X) .. "x" .. math.floor(sz.Y)
+									.. " tr=" .. string.format("%.2f", tr)
+									.. " inter=" .. math.floor(inter * 100 / warea) .. "%")
+							end
+							fadeDeco(o)
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+--==================== đổi luôn logo cũ ở góc trên trái ====================
+local logoDone = setmetatable({}, { __mode = "k" })
+
+local function swapLogos(root, asset)
+	if not asset then return end
+	local resolved = pickAsset(asset)
+	pcall(function()
+		local bg = bgTarget[root]
+		local win = bg and windowAnchorOf(bg, viewportArea()) or root
+		if not win then return end
+		local wpos, wsz = win.AbsolutePosition, win.AbsoluteSize
+		if not wpos or not wsz then return end
+		local av = avatarTarget[root]
+		for _, o in ipairs(win:GetDescendants()) do
+			if o ~= av and (o:IsA("ImageLabel") or o:IsA("ImageButton")) then
+				local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
+				if ok and sz and pos then
+					if sz.X >= 18 and sz.X <= 80 and math.abs(sz.X - sz.Y) <= 14 then
+						local rx, ry = pos.X - wpos.X, pos.Y - wpos.Y
+						if rx >= -6 and rx <= 110 and ry >= -6 and ry <= 70 then
+							if logoDone[o] ~= resolved then
+								logoDone[o] = resolved
+								warn("[aThuan] logo -> " .. o:GetFullName()
+									.. " size=" .. math.floor(sz.X) .. "x" .. math.floor(sz.Y))
+								applyAvatar(o, resolved)
+								pcall(function()
+									o:GetPropertyChangedSignal("Image"):Connect(function()
+										if o.Image ~= resolved then applyAvatar(o, resolved) end
+									end)
+								end)
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
 --==================== hook Instance.new ====================
 local hookOK = pcall(function()
 	local rawNew = Instance.new
@@ -575,7 +709,7 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v6 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
+warn("[aThuan] patch DEB v7 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
 
 local loadOK, loadErr = pcall(function()
 	local src = game:HttpGet(CONFIG.Source)
@@ -596,6 +730,8 @@ local function sweep()
 				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 				swapBackground(g, CONFIG.Background)
+				softenDecor(g)
+				if avatarAsset2 then swapLogos(g, avatarAsset2) end
 			end
 		end
 		local pg = LP:FindFirstChild("PlayerGui")
@@ -606,6 +742,8 @@ local function sweep()
 					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
 					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 					swapBackground(g, CONFIG.Background)
+				softenDecor(g)
+				if avatarAsset2 then swapLogos(g, avatarAsset2) end
 				end
 			end
 		end
