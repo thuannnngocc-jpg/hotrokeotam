@@ -9,7 +9,7 @@ local CONFIG = {
 	Name        = "aThuan BloxFruit",
 	Key         = "Boiz-TW9Y3-TYU25-HNJSY",          -- key của script
 	Source      = "https://raw.githubusercontent.com/Lboydz/script/refs/heads/main/yinhub-keyless.lua",
-	Avatar      = "rbxthumb://type=Asset&id=127124359042208&w=420&h=420",  -- avatar mới = ảnh nền mới (cắt vuông)
+	Avatar      = "rbxthumb://type=Asset&id=94936326411749&w=420&h=420",  -- avatar của aThuan (94936326411749)
 	Background  = "rbxassetid://127124359042208",        -- ảnh nền cửa sổ hub (thay ảnh người đánh đàn), tỉ lệ 1600:800
 	BrandWords  = { "yin", "yinhub", "yin hub", "yinhub.com" },
 	AvatarFile  = "aThuan_BloxFruit_avatar.jpg",
@@ -647,6 +647,57 @@ local function swapLogos(root, asset)
 	end)
 end
 
+--==================== thay nút âm dương nổi (ngoài cửa sổ hub) ====================
+-- Nút bấm nổi để mở/đóng hub nằm ngoài cửa sổ nên swapLogos không với tới.
+-- Thay mọi ảnh vuông cỡ nút nổi (26..190px) nằm ngoài cửa sổ hub bằng avatar.
+local outerDone = setmetatable({}, { __mode = "k" })
+
+local function swapOuter(root, asset)
+	if not asset then return end
+	local resolved = pickAsset(asset)
+	pcall(function()
+		local bg = bgTarget[root]
+		local win = bg and windowAnchorOf(bg, viewportArea()) or nil
+		local wpos, wsz = nil, nil
+		if win then
+			local okW = pcall(function() wpos, wsz = win.AbsolutePosition, win.AbsoluteSize end)
+			if not okW then wpos, wsz = nil, nil end
+		end
+		local av = avatarTarget[root]
+		for _, o in ipairs(root:GetDescendants()) do
+			if (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o ~= av and o ~= bg then
+				local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
+				if ok and sz and pos then
+					local inWin = false
+					if wpos and wsz then
+						local cx = pos.X + sz.X * 0.5
+						local cy = pos.Y + sz.Y * 0.5
+						if cx >= wpos.X - 8 and cx <= wpos.X + wsz.X + 8
+							and cy >= wpos.Y - 8 and cy <= wpos.Y + wsz.Y + 8 then
+							inWin = true
+						end
+					end
+					if not inWin then
+						if sz.X >= 26 and sz.X <= 190 and math.abs(sz.X - sz.Y) <= 10 then
+							if outerDone[o] ~= resolved then
+								outerDone[o] = resolved
+								warn("[aThuan] outer icon -> " .. o:GetFullName()
+									.. " size=" .. math.floor(sz.X) .. "x" .. math.floor(sz.Y))
+								applyAvatar(o, resolved)
+								pcall(function()
+									o:GetPropertyChangedSignal("Image"):Connect(function()
+										if o.Image ~= resolved then applyAvatar(o, resolved) end
+									end)
+								end)
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
 --==================== hook Instance.new ====================
 local hookOK = pcall(function()
 	local rawNew = Instance.new
@@ -709,7 +760,7 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v7 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
+warn("[aThuan] patch DEB v8 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
 
 local loadOK, loadErr = pcall(function()
 	local src = game:HttpGet(CONFIG.Source)
@@ -731,7 +782,7 @@ local function sweep()
 				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 				swapBackground(g, CONFIG.Background)
 				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2) end
+				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
 			end
 		end
 		local pg = LP:FindFirstChild("PlayerGui")
@@ -743,7 +794,7 @@ local function sweep()
 					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
 					swapBackground(g, CONFIG.Background)
 				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2) end
+				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
 				end
 			end
 		end
