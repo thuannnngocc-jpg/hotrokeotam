@@ -1047,7 +1047,7 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v13 (web key + autopass + copy key + fnote link) loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
+warn("[aThuan] patch DEB v14 (web key + autopass + copy key + fnote link + title/avatar/gate) loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
 
 local coreStarted = false
 
@@ -1843,26 +1843,179 @@ local function addCopyKeyBtn(box)
 	return { btn = b, place = place }
 end
 
-local copyBtns = {}
+--==================== v14: tieu de + avatar noi + bang key goc ====================
+-- 1) Tieu de hub "YIN HUB" -> "aThuan BloxFruit" (bam ca khi script goc set lai Text)
+-- 2) Avatar bat-quai (nut noi goc tren trai) -> avatar cua aThuan
+-- 3) Bang key goc: nut "LAY LINK KEY" -> "COPY KEY MIEN PHÍ" (bam la copy key),
+--    chu "@Iboiyz" -> "athuanmod"
+local GATE_NEW_BTN = "aThuanCopyKeyV14"
+local GATE_COPY_TEXT = "COPY KEY MIEN PHÍ"
+local GATE_HANDLE = "athuanmod"
+
+local v14TextWired = setmetatable({}, { __mode = "k" })
+local v14LogoWired = setmetatable({}, { __mode = "k" })
+
+local function v14FixLabel(o)
+	if galaxyOwned[o] then return end
+	local ok, t = pcall(function() return o.Text end)
+	if not (ok and type(t) == "string" and t ~= "") then return end
+	local nt = t
+	if brandMatch(nt) and nt ~= CONFIG.Name then
+		nt = CONFIG.Name
+	end
+	if nt:lower():find("iboiyz", 1, true) then
+		nt = nt:gsub("[@]?[Ii][Bb][Oo][Ii][Yy][Zz]", GATE_HANDLE)
+		nt = nt:gsub("@%s*" .. GATE_HANDLE, GATE_HANDLE)
+	end
+	if nt:find(CONFIG.OldLink, 1, true) then
+		nt = fixLink(nt)
+	end
+	if nt ~= t then pcall(function() o.Text = nt end) end
+end
+
+local function v14WireText(o)
+	if v14TextWired[o] then return end
+	v14TextWired[o] = true
+	pcall(function()
+		o:GetPropertyChangedSignal("Text"):Connect(function()
+			v14FixLabel(o)
+		end)
+	end)
+end
+
+local function v14CoverLinkBtn(orig)
+	local parent = orig.Parent
+	if not parent then return end
+	pcall(function() orig.Active = false end)
+	pcall(function() orig.Text = GATE_COPY_TEXT end)
+	if parent:FindFirstChild(GATE_NEW_BTN) then return end
+
+	local b = Instance.new("TextButton")
+	b.Name = GATE_NEW_BTN
+	b.Text = GATE_COPY_TEXT
+	b.AutoButtonColor = true
+	b.BorderSizePixel = 0
+	b.BackgroundColor3 = Color3.fromRGB(34, 211, 238)
+	b.TextColor3 = Color3.fromRGB(6, 12, 24)
+	b.Font = Enum.Font.GothamBold
+	b.TextScaled = true
+	b.ZIndex = 60
+	pcall(function()
+		b.AnchorPoint = orig.AnchorPoint
+		b.Position = orig.Position
+		b.Size = orig.Size
+	end)
+	b.Parent = parent
+	galaxyOwned[b] = true
+	pcall(function()
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = b
+	end)
+
+	local fired = false
+	local function hit()
+		if fired then return end
+		fired = true
+		local okc = copyToClipboard(CONFIG.Key)
+		pcall(function() b.Text = okc and "✔ ĐÃ COPY KEY" or CONFIG.Key end)
+		task.delay(1.6, function()
+			fired = false
+			pcall(function() if b.Parent then b.Text = GATE_COPY_TEXT end end)
+		end)
+	end
+	pcall(function() b.Activated:Connect(hit) end)
+	pcall(function() b.MouseButton1Click:Connect(hit) end)
+	warn("[aThuan] v14: doi nut LAY LINK KEY -> COPY KEY MIEN PHI")
+end
+
+local function v14PatchGate(g)
+	if g == keyGate then return end
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if not okd or type(desc) ~= "table" then return end
+	for i = 1, #desc do
+		local d = desc[i]
+		local okT, t = pcall(function() return d.Text end)
+		if okT and type(t) == "string" then
+			v14WireText(d)
+			v14FixLabel(d)
+			local okB, isBtn = pcall(function() return d:IsA("TextButton") end)
+			if okB and isBtn and not galaxyOwned[d] and d.Name ~= GATE_NEW_BTN then
+				local u = t:upper()
+				if u:find("LINK KEY", 1, true) or u:find("LẤY LINK", 1, true)
+					or u:find("GET KEY", 1, true) or u:find("LẤY KEY", 1, true) then
+					v14CoverLinkBtn(d)
+				end
+			end
+		end
+	end
+end
+
+local function v14IsInside(o, ancestor)
+	if not ancestor then return false end
+	local p = o.Parent
+	local guard = 0
+	while p and guard < 40 do
+		if p == ancestor then return true end
+		p = p.Parent
+		guard = guard + 1
+	end
+	return false
+end
+
+local function v14FloatLogos(g, asset)
+	local resolved = pickAsset(asset)
+	if not resolved then return end
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if not okd or type(desc) ~= "table" then return end
+	local bg = bgTarget[g]
+	local win = nil
+	if bg then win = windowAnchorOf(bg, viewportArea()) end
+	for i = 1, #desc do
+		local o = desc[i]
+		local okI, isImg = pcall(function()
+			return o:IsA("ImageLabel") or o:IsA("ImageButton")
+		end)
+		if okI and isImg and not galaxyOwned[o] and o ~= avatarTarget[g] and o ~= bg then
+			local okS, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
+			if okS and sz and pos and sz.X >= 26 and sz.X <= 140 and math.abs(sz.X - sz.Y) <= 18 then
+				if pos.X <= 260 and pos.Y <= 260 then
+					local insideWin = win and v14IsInside(o, win)
+					if not insideWin then
+						if v14LogoWired[o] ~= resolved then
+							v14LogoWired[o] = resolved
+							pcall(function() warn("[aThuan] v14 avatar noi -> " .. o:GetFullName()) end)
+							applyAvatar(o, resolved)
+							pcall(function()
+								o:GetPropertyChangedSignal("Image"):Connect(function()
+									if o.Image ~= resolved then applyAvatar(o, resolved) end
+								end)
+							end)
+						end
+					end
+				end
+			end
+		end
+	end
+end
 
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		pcall(function()
-			for i = #copyBtns, 1, -1 do
-				local rec = copyBtns[i]
-				if not rec.btn.Parent then
-					table.remove(copyBtns, i)
-				else
-					rec.place()
+			local list = {}
+			for _, g in ipairs(CoreGui:GetChildren()) do
+				if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then list[#list + 1] = g end
+			end
+			local pg = LP and LP:FindFirstChild("PlayerGui")
+			if pg then
+				for _, g in ipairs(pg:GetChildren()) do
+					if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then list[#list + 1] = g end
 				end
 			end
-			for _, g in ipairs(findCopyTargets()) do
-				local box = gateInnerBox(g)
-				if box then
-					local rec = addCopyKeyBtn(box)
-					if rec then copyBtns[#copyBtns + 1] = rec end
-				end
+			for _, g in ipairs(list) do
+				v14PatchGate(g)
+				if avatarAsset2 then v14FloatLogos(g, avatarAsset2) end
 			end
 		end)
 	end
