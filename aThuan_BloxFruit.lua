@@ -1047,17 +1047,542 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v9 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
+warn("[aThuan] patch DEB v11 (web key + autopass) loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
 
-local loadOK, loadErr = pcall(function()
-	local src = game:HttpGet(CONFIG.Source)
-	local fn = loadstring(src)
-	if type(fn) ~= "function" then error("loadstring failed") end
-	fn()
-end)
-if not loadOK then
-	warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+local coreStarted = false
+
+local function clickGuiButton(btn)
+	if not btn then return false end
+	if type(firesignal) == "function" then
+		if pcall(firesignal, btn.MouseButton1Click) then return true end
+	end
+	if type(getconnections) == "function" then
+		local ok, conns = pcall(getconnections, btn.MouseButton1Click)
+		if ok and type(conns) == "table" then
+			local fired = false
+			for i = 1, #conns do
+				local c = conns[i]
+				if c and c.Fire then
+					if pcall(function() c:Fire() end) then fired = true end
+				elseif c and type(c["function"]) == "function" then
+					if pcall(c["function"]) then fired = true end
+				end
+			end
+			if fired then return true end
+		end
+	end
+	local okFire = pcall(function() btn.MouseButton1Click:Fire() end)
+	if okFire then return true end
+	-- cách cuối: bắn chuột thật vào giữa nút
+	local done = pcall(function()
+		local vim = game:GetService("VirtualInputManager")
+		local pos, sz = btn.AbsolutePosition, btn.AbsoluteSize
+		local x = pos.X + sz.X / 2
+		local y = pos.Y + sz.Y / 2
+		vim:SendMouseButtonEvent(x, y, 0, true, nil, 1)
+		task.wait(0.05)
+		vim:SendMouseButtonEvent(x, y, 0, false, nil, 1)
+	end)
+	return done
 end
+
+-- tự điền key của script gốc vào bảng KEY SYSTEM của nó rồi bấm kiểm tra
+-- v11: đọc thông báo để biết đã qua hay chưa, bấm tối đa vài lần, xong thì dừng
+local INNER_OK = { "chính xác", "chinh xac", "kích hoạt", "kich hoat", "hợp lệ", "hop le", "thành công", "thanh cong", "success", "đang tải", "dang tai" }
+local INNER_FAIL = { "không", "khong", "sai", "lỗi", "loi", "fail", "hết hạn", "het han", "bị tắt", "bi tat" }
+
+local function innerGateTexts(g)
+	local out = {}
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if okd and type(desc) == "table" then
+		for i = 1, #desc do
+			local d = desc[i]
+			local okA, isA = pcall(function() return d:IsA("TextLabel") or d:IsA("TextButton") end)
+			if okA and isA then
+				local t = tostring(d.Text or ""):lower()
+				if #t > 0 then out[#out + 1] = t end
+			end
+		end
+	end
+	return out
+end
+
+local function innerGateStatus(g)
+	local txts = innerGateTexts(g)
+	for i = 1, #txts do
+		local t = txts[i]
+		local bad = false
+		for j = 1, #INNER_FAIL do
+			if t:find(INNER_FAIL[j], 1, true) then bad = true break end
+		end
+		if not bad then
+			for j = 1, #INNER_OK do
+				if t:find(INNER_OK[j], 1, true) then return "ok" end
+			end
+		end
+	end
+	return "wait"
+end
+
+local function autoPassInnerKey(allowList)
+	task.spawn(function()
+		local tries = 0
+		local clicks = 0
+		local lastWarn = ""
+		while tries < 200 do
+			tries = tries + 1
+			local lists = {}
+			pcall(function()
+				for _, g in ipairs(CoreGui:GetChildren()) do
+					if g:IsA("ScreenGui") and not preexisting[g] and not (allowList and allowList[g]) then
+						lists[#lists + 1] = g
+					end
+				end
+				local pg = LP:FindFirstChild("PlayerGui")
+				if pg then
+					for _, g in ipairs(pg:GetChildren()) do
+						if g:IsA("ScreenGui") and not preexisting[g] and not (allowList and allowList[g]) then
+							lists[#lists + 1] = g
+						end
+					end
+				end
+			end)
+			local foundGate = false
+			for _, g in ipairs(lists) do
+				local box, btn = nil, nil
+				local okd, desc = pcall(function() return g:GetDescendants() end)
+				if okd and type(desc) == "table" then
+					for i = 1, #desc do
+						local d = desc[i]
+						if d:IsA("TextBox") and not box then
+							box = d
+						elseif (d:IsA("TextButton") or d:IsA("ImageButton")) and not btn then
+							local t = tostring(d.Text or ""):upper()
+							if t:find("KIỂM TRA", 1, true) or t:find("KIEM TRA", 1, true) or t:find("CHECK KEY", 1, true) or t:find("XÁC NHẬN", 1, true) then
+								btn = d
+							end
+						end
+					end
+				end
+				if box and btn then
+					foundGate = true
+					if innerGateStatus(g) == "ok" then
+						warn("[aThuan] inner gate passed")
+						return
+					end
+					if clicks < 6 then
+						pcall(function() box.Text = CONFIG.Key end)
+						task.wait(0.15)
+						local okc = clickGuiButton(btn)
+						clicks = clicks + 1
+						if clicks == 1 then
+							warn("[aThuan] auto key -> " .. tostring(okc) .. " | key filled")
+						end
+						task.wait(0.5)
+						if innerGateStatus(g) == "ok" then
+							warn("[aThuan] inner gate passed after " .. tostring(clicks) .. " click(s)")
+							return
+						end
+					elseif clicks == 6 then
+						clicks = 7
+						local t = table.concat(innerGateTexts(g), " | ")
+						if t ~= lastWarn then
+							lastWarn = t
+							warn("[aThuan] inner gate chua qua, noi dung: " .. t)
+						end
+					end
+				end
+			end
+			if not foundGate and clicks > 0 then
+				warn("[aThuan] inner gate closed")
+				return
+			end
+			task.wait(0.25)
+		end
+		warn("[aThuan] auto key timeout")
+	end)
+end
+
+local function startCore()
+	if coreStarted then return end
+	coreStarted = true
+	pcall(function()
+		if type(getgenv) == "function" then getgenv().Key = CONFIG.Key end
+		if type(_G) == "table" then _G.Key = CONFIG.Key end
+	end)
+	local loadOK, loadErr = pcall(function()
+		local src = game:HttpGet(CONFIG.Source)
+		local fn = loadstring(src)
+		if type(fn) ~= "function" then error("loadstring failed") end
+		fn()
+	end)
+	if not loadOK then
+		warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+	end
+	autoPassInnerKey(nil)
+end
+
+--==================== KEY SYSTEM (kiểm tra key qua web aThuangate) ====================
+local KEY_API  = "https://athuangate-t3k9.web.zaka.live/api/collections/hub_keys/records"
+local KEY_SITE = "https://athuangate-t3k9.web.zaka.live"
+
+local HttpSvc = game:GetService("HttpService")
+local UISvc = game:GetService("UserInputService")
+
+local function trimKey(s)
+	s = tostring(s or "")
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function keyIsExpired(exp)
+	if type(exp) ~= "string" or exp == "" then return false end
+	local y, m, d = exp:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+	if not y then return false end
+	local t = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 23, min = 59, sec = 59 })
+	return os.time() > t
+end
+
+local function checkKeyOnWeb(rawKey)
+	local k = trimKey(rawKey)
+	if k == "" then return false, "Bạn chưa nhập key." end
+	if #k > 90 or not k:match("^[%w%-%._]+$") then return false, "Key có ký tự không hợp lệ." end
+	local ok, data = pcall(function()
+		local filter = HttpSvc:UrlEncode("(key='" .. k .. "')")
+		local url = KEY_API .. "?perPage=1&fields=id,key,active,expires&filter=" .. filter
+		return HttpSvc:JSONDecode(game:HttpGet(url, true))
+	end)
+	if not ok or type(data) ~= "table" then
+		return false, "Không kết nối được máy chủ key, thử lại."
+	end
+	local rec = nil
+	if type(data.items) == "table" then rec = data.items[1] end
+	if type(rec) ~= "table" then return false, "Key không tồn tại." end
+	if tostring(rec.key):lower() ~= k:lower() then return false, "Key không tồn tại." end
+	if rec.active == false then return false, "Key đã bị tắt." end
+	if keyIsExpired(rec.expires) then return false, "Key đã hết hạn." end
+	return true, k
+end
+
+local function copyToClipboard(txt)
+	local done = false
+	local gv = nil
+	pcall(function()
+		if type(getgenv) == "function" then gv = getgenv() end
+	end)
+	if type(gv) == "table" then
+		local names = { "setclipboard", "toclipboard", "set_clipboard" }
+		for i = 1, #names do
+			local f = gv[names[i]]
+			if type(f) == "function" then
+				if pcall(f, txt) then done = true end
+			end
+		end
+	end
+	if not done and type(setclipboard) == "function" then
+		if pcall(setclipboard, txt) then done = true end
+	end
+	return done
+end
+
+local function showKeyGate()
+	local gate = Instance.new("ScreenGui")
+	gate.Name = "aThuanKeyGate"
+	gate.ResetOnSpawn = false
+	gate.IgnoreGuiInset = true
+	gate.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gate.DisplayOrder = 900
+	gate.Parent = CoreGui
+	preexisting[gate] = true
+
+	local dim = Instance.new("Frame")
+	dim.Name = "dim"
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.fromRGB(4, 2, 14)
+	dim.BackgroundTransparency = 0.28
+	dim.BorderSizePixel = 0
+	dim.Active = true
+	dim.Parent = gate
+
+	local panel = Instance.new("Frame")
+	panel.Name = "panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(470, 344)
+	panel.BackgroundColor3 = Color3.fromRGB(18, 9, 46)
+	panel.BorderSizePixel = 0
+	panel.Active = true
+	panel.Parent = dim
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 18)
+	corner.Parent = panel
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = P.violet
+	stroke.Thickness = 1.6
+	stroke.Transparency = 0.25
+	stroke.Parent = panel
+
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(30, 13, 70)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(46, 20, 104)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(14, 8, 40)),
+	})
+	grad.Parent = panel
+
+	local vs = Vector2.new(1280, 720)
+	pcall(function()
+		if workspace.CurrentCamera then vs = workspace.CurrentCamera.ViewportSize end
+	end)
+	local sc = math.min((vs.X - 28) / 470, (vs.Y - 28) / 344)
+	sc = math.clamp(sc, 0.55, 1)
+	local uis = Instance.new("UIScale")
+	uis.Scale = sc
+	uis.Parent = panel
+
+	-- thanh tiêu đề (kéo được)
+	local header = Instance.new("Frame")
+	header.Name = "header"
+	header.Size = UDim2.new(1, 0, 0, 44)
+	header.BackgroundTransparency = 1
+	header.Active = true
+	header.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.Name = "title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(22, 8)
+	title.Size = UDim2.fromOffset(240, 28)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 22
+	title.TextColor3 = P.text
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = "KEY SYSTEM"
+	title.Parent = header
+
+	local chip = Instance.new("TextLabel")
+	chip.Name = "lang"
+	chip.BackgroundColor3 = Color3.fromRGB(44, 22, 96)
+	chip.BorderSizePixel = 0
+	chip.Position = UDim2.new(1, -70, 0, 12)
+	chip.Size = UDim2.fromOffset(46, 24)
+	chip.Font = Enum.Font.GothamBold
+	chip.TextSize = 13
+	chip.TextColor3 = P.cyan
+	chip.Text = "VI"
+	chip.Parent = header
+	local chipC = Instance.new("UICorner")
+	chipC.CornerRadius = UDim.new(0, 8)
+	chipC.Parent = chip
+
+	local line = Instance.new("Frame")
+	line.Name = "line"
+	line.BorderSizePixel = 0
+	line.BackgroundColor3 = P.violet
+	line.BackgroundTransparency = 0.55
+	line.Position = UDim2.new(0, 18, 0, 44)
+	line.Size = UDim2.new(1, -36, 0, 1)
+	line.Parent = panel
+
+	local sub = Instance.new("TextLabel")
+	sub.Name = "sub"
+	sub.BackgroundTransparency = 1
+	sub.Position = UDim2.fromOffset(22, 56)
+	sub.Size = UDim2.new(1, -44, 0, 22)
+	sub.Font = Enum.Font.Gotham
+	sub.TextSize = 15
+	sub.TextColor3 = P.textDim
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Text = "Nhập key của bạn để vào hub"
+	sub.Parent = panel
+
+	local box = Instance.new("TextBox")
+	box.Name = "keybox"
+	box.BackgroundColor3 = Color3.fromRGB(28, 14, 62)
+	box.BorderSizePixel = 0
+	box.Position = UDim2.fromOffset(22, 86)
+	box.Size = UDim2.new(1, -44, 0, 46)
+	box.Font = Enum.Font.Code
+	box.TextSize = 17
+	box.TextColor3 = P.text
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.PlaceholderText = "Dán key của bạn vào đây..."
+	box.PlaceholderColor3 = Color3.fromRGB(140, 120, 180)
+	box.ClearButtonEnabled = false
+	box.Text = ""
+	box.Parent = panel
+	local boxC = Instance.new("UICorner")
+	boxC.CornerRadius = UDim.new(0, 10)
+	boxC.Parent = box
+	local boxS = Instance.new("UIStroke")
+	boxS.Color = P.violet
+	boxS.Transparency = 0.45
+	boxS.Thickness = 1.2
+	boxS.Parent = box
+	local boxPad = Instance.new("UIPadding")
+	boxPad.PaddingLeft = UDim.new(0, 14)
+	boxPad.PaddingRight = UDim.new(0, 14)
+	boxPad.Parent = box
+
+	local status = Instance.new("TextLabel")
+	status.Name = "status"
+	status.BackgroundTransparency = 1
+	status.Position = UDim2.fromOffset(24, 138)
+	status.Size = UDim2.new(1, -48, 0, 22)
+	status.Font = Enum.Font.GothamMedium
+	status.TextSize = 15
+	status.TextColor3 = P.textDim
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.Text = " "
+	status.Parent = panel
+
+	local function makeBtn(name, text, xOff, bg1, bg2, txtCol)
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.BackgroundColor3 = bg1
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = true
+		b.Position = UDim2.fromOffset(xOff, 172)
+		b.Size = UDim2.fromOffset(204, 46)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 15
+		b.TextColor3 = txtCol
+		b.Text = text
+		b.Parent = panel
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 12)
+		c.Parent = b
+		local g = Instance.new("UIGradient")
+		g.Rotation = 20
+		g.Color = ColorSequence.new(bg1, bg2)
+		g.Parent = b
+		return b
+	end
+
+	local btnLink = makeBtn("btnLink", "LẤY LINK KEY", 22,
+		Color3.fromRGB(14, 116, 144), Color3.fromRGB(6, 182, 212), Color3.fromRGB(6, 12, 24))
+	local btnCheck = makeBtn("btnCheck", "KIỂM TRA KEY", 244,
+		Color3.fromRGB(109, 40, 217), Color3.fromRGB(168, 85, 247), P.text)
+
+	local note = Instance.new("TextLabel")
+	note.Name = "note"
+	note.BackgroundColor3 = Color3.fromRGB(26, 13, 58)
+	note.BackgroundTransparency = 0.25
+	note.BorderSizePixel = 0
+	note.Position = UDim2.fromOffset(22, 236)
+	note.Size = UDim2.new(1, -44, 0, 62)
+	note.Font = Enum.Font.Gotham
+	note.TextSize = 13
+	note.TextColor3 = P.textDim
+	note.TextWrapped = true
+	note.TextXAlignment = Enum.TextXAlignment.Left
+	note.TextYAlignment = Enum.TextYAlignment.Center
+	note.Text = "  Lấy key tại web: " .. KEY_SITE .. "\n  Key tắt hoặc hết hạn sẽ không vào được hub."
+	note.Parent = panel
+	local noteC = Instance.new("UICorner")
+	noteC.CornerRadius = UDim.new(0, 10)
+	noteC.Parent = note
+	local notePad = Instance.new("UIPadding")
+	notePad.PaddingLeft = UDim.new(0, 10)
+	notePad.PaddingRight = UDim.new(0, 10)
+	notePad.Parent = note
+
+	local foot = Instance.new("TextLabel")
+	foot.Name = "foot"
+	foot.BackgroundTransparency = 1
+	foot.Position = UDim2.fromOffset(22, 304)
+	foot.Size = UDim2.new(1, -44, 0, 26)
+	foot.Font = Enum.Font.GothamBold
+	foot.TextSize = 14
+	foot.TextColor3 = P.violet2
+	foot.Text = CONFIG.Name
+	foot.Parent = panel
+
+	-- kéo bảng
+	local dragging = false
+	local dragStart = nil
+	local startPos = nil
+	header.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = inp.Position
+			startPos = panel.Position
+		end
+	end)
+	header.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	local conn = UISvc.InputChanged:Connect(function(inp)
+		if dragging and dragStart then
+			if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+				local d = inp.Position - dragStart
+				panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+					startPos.Y.Scale, startPos.Y.Offset + d.Y)
+			end
+		end
+	end)
+	gate.Destroying:Connect(function()
+		pcall(function() conn:Disconnect() end)
+	end)
+
+	local busy = false
+
+	local function setStatus(txt, col)
+		status.Text = txt
+		status.TextColor3 = col or P.textDim
+	end
+
+	local function doCheck()
+		if busy then return end
+		local k = trimKey(box.Text)
+		if k == "" then
+			setStatus("Bạn chưa nhập key.", Color3.fromRGB(248, 113, 113))
+			return
+		end
+		busy = true
+		setStatus("Đang kiểm tra key...", P.textDim)
+		btnCheck.Text = "ĐANG KIỂM TRA..."
+		task.spawn(function()
+			local ok, msg = checkKeyOnWeb(k)
+			if ok then
+				setStatus("Key hợp lệ ✔ Đang mở hub...", Color3.fromRGB(74, 222, 128))
+				pcall(function()
+					if type(getgenv) == "function" then getgenv().aThuanKey = msg end
+				end)
+				task.wait(0.35)
+				pcall(function() gate:Destroy() end)
+				startCore()
+			else
+				setStatus("✕ " .. tostring(msg), Color3.fromRGB(248, 113, 113))
+				btnCheck.Text = "KIỂM TRA KEY"
+				busy = false
+			end
+		end)
+	end
+
+	btnCheck.Activated:Connect(doCheck)
+
+	btnLink.Activated:Connect(function()
+		local copied = copyToClipboard(KEY_SITE)
+		if copied then
+			setStatus("Đã copy link: " .. KEY_SITE, P.cyan)
+		else
+			setStatus("Link key: " .. KEY_SITE, P.cyan)
+		end
+	end)
+
+	box.FocusLost:Connect(function(enterPressed)
+		if enterPressed then doCheck() end
+	end)
+
+	setStatus(" ", P.textDim)
+end
+
+showKeyGate()
 
 --==================== vòng quét giữ skin luôn mới (bản nhẹ) ====================
 -- Bản cũ quét GetDescendants toàn bộ mỗi 0.3s + chạy lại softenDecor/logo/outer -> tụt fps.
