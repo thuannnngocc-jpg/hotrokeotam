@@ -784,3 +784,119 @@ do
         end
     end)
 end
+
+-- ============ SAO BĂNG TRONG MENU SCRIPT GỐC ============
+-- Sau khi qua gate, tìm UI menu của script gốc (gethui/CoreGui/PlayerGui),
+-- chèn 1 lớp frame sao băng nằm trên nền nhưng dưới chữ/nút của menu đó.
+do
+    -- UI của gate/star system mình tự tạo -> bỏ qua, không chèn vào
+    local function isOwnGui(inst)
+        if inst == ScreenGui then return true end
+        local p = inst
+        while p do
+            if p.Name == "aThuanGate" or p.Name == "aThuanStarLayer" then return true end
+            p = p.Parent
+        end
+        return false
+    end
+
+    -- Tìm frame "bảng menu" lớn nhất đang hiển thị trong root (không phải UI của mình)
+    local function findMenuFrame(root)
+        local best, bestArea = nil, 0
+        for _, obj in ipairs(root:GetChildren()) do
+            if obj:IsA("ScreenGui") and obj.Enabled and not isOwnGui(obj) then
+                for _, d in ipairs(obj:GetDescendants()) do
+                    if (d:IsA("Frame") or d:IsA("ScrollingFrame")) and d.Visible
+                        and d.BackgroundTransparency < 0.6 then
+                        local a = d.AbsoluteSize.X * d.AbsoluteSize.Y
+                        if a > bestArea then
+                            best, bestArea = d, a
+                        end
+                    end
+                end
+            end
+        end
+        return best
+    end
+
+    local function spawnStarIn(panel)
+        local w, h = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
+        if w < 40 or h < 40 then return end
+        local container = Instance.new("Frame")
+        container.Name = "ShootingStar"
+        container.Size = UDim2.new(0, 48, 0, 48)
+        container.BackgroundTransparency = 1
+        container.ZIndex = 0 -- rơi phía sau nội dung menu
+        container.Parent = panel
+
+        local headSize = math.random(2, 4)
+        local head = Instance.new("Frame")
+        head.Name = "ShootingStar"
+        head.Size = UDim2.new(0, headSize, 0, headSize)
+        head.Position = UDim2.new(0.5, -headSize / 2, 0.5, -headSize / 2)
+        head.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        head.BorderSizePixel = 0
+        head.ZIndex = 0
+        head.Parent = container
+        local hc = Instance.new("UICorner")
+        hc.CornerRadius = UDim.new(1, 0)
+        hc.Parent = head
+        local hg = Instance.new("UIStroke")
+        hg.Color = Color3.fromRGB(220, 245, 255)
+        hg.Thickness = 1.5
+        hg.Transparency = 0.2
+        hg.Parent = head
+
+        local tailLen = math.random(26, 44)
+        local tail = Instance.new("Frame")
+        tail.Name = "ShootingStar"
+        tail.Size = UDim2.new(0, tailLen, 0, 2)
+        tail.Position = UDim2.new(0, 24 - tailLen, 0, 23)
+        tail.BackgroundColor3 = Color3.fromRGB(220, 245, 255)
+        tail.BorderSizePixel = 0
+        tail.ZIndex = 0
+        tail.Parent = container
+        local tc = Instance.new("UICorner")
+        tc.CornerRadius = UDim.new(1, 0)
+        tc.Parent = tail
+        local tg = Instance.new("UIGradient")
+        tg.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(1, 0),
+        })
+        tg.Parent = tail
+
+        local startX = math.random(40, math.max(41, w - 40))
+        local startY = -24
+        local dx = -math.random(70, 150)
+        local dy = math.random(330, 420)
+        container.Rotation = math.deg(math.atan2(dy, dx))
+        container.Position = UDim2.new(0, startX, 0, startY)
+
+        local tween = TweenService:Create(
+            container,
+            TweenInfo.new(math.random(55, 95) / 100, Enum.EasingStyle.Linear),
+            { Position = UDim2.new(0, startX + dx, 0, startY + dy) }
+        )
+        tween.Completed:Connect(function()
+            container:Destroy()
+        end)
+        tween:Play()
+    end
+
+    task.spawn(function()
+        task.wait(9) -- chờ menu script gốc load xong (sau recolor 8s)
+        while true do
+            for _, root in ipairs(getOverlayRoots()) do
+                pcall(function()
+                    local panel = findMenuFrame(root)
+                    if panel and math.random() < 0.5 then
+                        panel.ClipsDescendants = true
+                        spawnStarIn(panel)
+                    end
+                end)
+            end
+            task.wait(math.random(25, 80) / 100)
+        end
+    end)
+end
