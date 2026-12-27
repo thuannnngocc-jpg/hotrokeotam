@@ -41,11 +41,21 @@ local function fixLink(s)
 	return out
 end
 
+local brandMatch -- forward (định nghĩa ở dưới)
+
 local function fixTextObject(o)
 	local ok, t = pcall(function() return o.Text end)
-	if ok and type(t) == "string" and t:find(CONFIG.OldLink, 1, true) then
-		pcall(function() o.Text = fixLink(t) end)
+	if not (ok and type(t) == "string" and t ~= "") then return end
+	local changed = false
+	if brandMatch and brandMatch(t) then
+		t = CONFIG.Name
+		changed = true
 	end
+	if t:find(CONFIG.OldLink, 1, true) then
+		t = fixLink(t)
+		changed = true
+	end
+	if changed then pcall(function() o.Text = t end) end
 end
 
 --==================== utils màu ====================
@@ -171,6 +181,7 @@ end
 
 --==================== skin từng object ====================
 local skinned = setmetatable({}, { __mode = "k" })
+local galaxyOwned = setmetatable({}, { __mode = "k" }) -- object của lớp galaxy tự vẽ: không skin, không làm mờ
 
 local function brandMatch(s)
 	if type(s) ~= "string" or s == "" then return false end
@@ -195,7 +206,7 @@ local function addGradient(o, dark)
 end
 
 local function themeObject(o)
-	if skinned[o] then return end
+	if skinned[o] or galaxyOwned[o] then return end
 	skinned[o] = true
 
 	if o:IsA("Frame") or o:IsA("ScrollingFrame") or o:IsA("CanvasGroup") then
@@ -221,17 +232,10 @@ local function themeObject(o)
 		end)
 
 	elseif o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-		if brandMatch(o.Text) then o.Text = CONFIG.Name end
 		fixTextObject(o)
 		local tc = o.TextColor3
 		if not isOurColor(tc) then o.TextColor3 = tintText(tc) end
 		if o.TextStrokeTransparency < 1 then o.TextStrokeColor3 = P.violet2 end
-		pcall(function()
-			o:GetPropertyChangedSignal("Text"):Connect(function()
-				if brandMatch(o.Text) then o.Text = CONFIG.Name end
-				fixTextObject(o)
-			end)
-		end)
 
 	elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
 		local c = o.ImageColor3
@@ -465,50 +469,382 @@ local function bgScore(o, vpArea)
 	return cover * 1000 + sz.X * sz.Y * 0.0001
 end
 
-local function applyBackground(o, asset)
-	asset = pickAsset(asset)
-	pcall(function()
-		if o.Image ~= asset then o.Image = asset end
-		o.ImageColor3 = Color3.new(1, 1, 1)
-		o.ImageTransparency = 0
-	end)
+--==================== nền galaxy tự vẽ: vũ trụ tím than + tinh vân mờ + sao lấp lánh + sao băng ====================
+-- Nền mới: nền trời tối đồng đều (không xoay cầu vồng), tinh vân tím/lam mờ trôi nhẹ ở rìa,
+-- 3 lớp sao: sao xa li ti, sao vừa tròn, sao lớn loé 4 cánh; thỉnh thoảng có sao băng lướt qua.
+local galaxyTarget = setmetatable({}, { __mode = "k" }) -- [ScreenGui] = holder
+local galaxyLayers = {}
+local gRand = Random.new(20261226)
+local STAR_COLORS = {
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(228, 218, 255),
+	Color3.fromRGB(170, 226, 255),
+	Color3.fromRGB(255, 196, 244),
+}
+
+local function markGalaxy(o)
+	galaxyOwned[o] = true
+	return o
 end
 
-local function swapBackground(root, asset)
-	if not asset or asset == "" then return end
-	local resolved = pickAsset(asset)
+local function newNebula(holder, color, sx, sy, px, py, trans)
+	local cl = Instance.new("Frame")
+	cl.Name = "aThuanNebula"
+	cl.AnchorPoint = Vector2.new(0.5, 0.5)
+	cl.Size = UDim2.fromScale(sx, sy)
+	cl.Position = UDim2.fromScale(px, py)
+	cl.BackgroundColor3 = color
+	cl.BackgroundTransparency = trans
+	cl.BorderSizePixel = 0
+	cl.ZIndex = holder.ZIndex
+	cl.Parent = holder
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0.5, 0)
+	cr.Parent = cl
+	local cg = Instance.new("UIGradient")
+	cg.Rotation = gRand:NextNumber(0, 360)
+	cg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0.00, 0.00),
+		NumberSequenceKeypoint.new(0.45, 0.35),
+		NumberSequenceKeypoint.new(1.00, 1.00),
+	})
+	cg.Parent = cl
+	markGalaxy(cl); markGalaxy(cr); markGalaxy(cg)
+	return cl
+end
+
+local function newStarDot(holder, size, color, trans, corner)
+	local st = Instance.new("Frame")
+	st.Name = "aThuanStar"
+	st.BorderSizePixel = 0
+	st.BackgroundColor3 = color
+	st.Size = UDim2.fromOffset(size, size)
+	st.AnchorPoint = Vector2.new(0.5, 0.5)
+	st.BackgroundTransparency = trans
+	st.ZIndex = holder.ZIndex
+	st.Parent = holder
+	markGalaxy(st)
+	if corner then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.5, 0)
+		c.Parent = st
+		markGalaxy(c)
+	end
+	return st
+end
+
+local function newSparkle(holder, size, color)
+	-- 4 cánh loé: 1 sợi dọc + 1 sợi ngang mờ dần ở 2 đầu + 1 chấm sáng ở giữa
+	local wrap = Instance.new("Frame")
+	wrap.Name = "aThuanSparkle"
+	wrap.BackgroundTransparency = 1
+	wrap.BorderSizePixel = 0
+	wrap.AnchorPoint = Vector2.new(0.5, 0.5)
+	wrap.Size = UDim2.fromOffset(size, size)
+	wrap.ZIndex = holder.ZIndex
+	wrap.Parent = holder
+	markGalaxy(wrap)
+	local bars = {}
+	for i = 1, 2 do
+		local b = Instance.new("Frame")
+		b.Name = "bar"
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = color
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromScale(0.5, 0.5)
+		if i == 1 then
+			b.Size = UDim2.fromScale(0.16, 1)
+		else
+			b.Size = UDim2.fromScale(1, 0.16)
+		end
+		b.BackgroundTransparency = 0.4
+		b.ZIndex = holder.ZIndex
+		b.Parent = wrap
+		local g = Instance.new("UIGradient")
+		g.Rotation = (i == 1) and 90 or 0
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.00, 1.00),
+			NumberSequenceKeypoint.new(0.35, 0.35),
+			NumberSequenceKeypoint.new(0.50, 0.00),
+			NumberSequenceKeypoint.new(0.65, 0.35),
+			NumberSequenceKeypoint.new(1.00, 1.00),
+		})
+		g.Parent = b
+		markGalaxy(b); markGalaxy(g)
+		bars[i] = b
+	end
+	local dot = Instance.new("Frame")
+	dot.Name = "dot"
+	dot.BorderSizePixel = 0
+	dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromScale(0.22, 0.22)
+	dot.ZIndex = holder.ZIndex
+	dot.Parent = wrap
+	local dc = Instance.new("UICorner")
+	dc.CornerRadius = UDim.new(0.5, 0)
+	dc.Parent = dot
+	markGalaxy(dot); markGalaxy(dc)
+	return wrap, bars, dot
+end
+
+local function buildGalaxyLayer(bg, root)
+	local holder = Instance.new("Frame")
+	holder.Name = "aThuanGalaxy"
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.Position = UDim2.fromScale(0, 0)
+	holder.BackgroundColor3 = Color3.fromRGB(5, 3, 18)
+	holder.BackgroundTransparency = 0
+	holder.BorderSizePixel = 0
+	holder.ClipsDescendants = true
+	holder.Active = false
+	holder.ZIndex = bg.ZIndex
+	markGalaxy(holder)
+
+	-- nền tối chuyển sắc nhẹ theo chiều dọc (tím than -> xanh mực -> tím than), đứng yên
+	local grad = Instance.new("UIGradient")
+	grad.Name = "aThuanGalaxyGrad"
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(6, 4, 22)),
+		ColorSequenceKeypoint.new(0.30, Color3.fromRGB(20, 10, 52)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(12, 20, 62)),
+		ColorSequenceKeypoint.new(0.80, Color3.fromRGB(28, 10, 66)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(6, 3, 20)),
+	})
+	grad.Parent = holder
+	markGalaxy(grad)
+
+	-- tinh vân: 4 mảng màu rất mờ, nằm lệch ra rìa cho đỡ rối chữ
+	local clouds = {
+		newNebula(holder, Color3.fromRGB(139, 92, 246), 0.75, 0.62, 0.16, 0.22, 0.93),
+		newNebula(holder, Color3.fromRGB(34, 211, 238), 0.62, 0.50, 0.86, 0.70, 0.95),
+		newNebula(holder, Color3.fromRGB(217, 70, 239), 0.50, 0.44, 0.72, 0.16, 0.955),
+		newNebula(holder, Color3.fromRGB(99, 102, 241), 0.58, 0.46, 0.22, 0.84, 0.955),
+	}
+
+	local stars = {}
+	-- lớp sao xa: 60 ngôi nhỏ li ti
+	for i = 1, 60 do
+		local px = gRand:NextNumber(1, 2)
+		local st = newStarDot(holder, px, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)],
+			gRand:NextNumber(0.15, 0.5), false)
+		stars[i] = {
+			f = st,
+			kind = 0,
+			x = gRand:NextNumber(0, 1),
+			y = gRand:NextNumber(0, 1),
+			v = gRand:NextNumber(0.006, 0.022),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(0.6, 1.8),
+			a = gRand:NextNumber(0.5, 1),
+		}
+	end
+	-- lớp sao vừa: 38 sao tròn nhỏ có quầng sáng
+	for i = 1, 38 do
+		local px = gRand:NextNumber(2.2, 4)
+		local st = newStarDot(holder, px, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)],
+			gRand:NextNumber(0.1, 0.35), true)
+		stars[#stars + 1] = {
+			f = st,
+			kind = 0,
+			x = gRand:NextNumber(0, 1),
+			y = gRand:NextNumber(0, 1),
+			v = gRand:NextNumber(0.01, 0.03),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(1.1, 2.6),
+			a = gRand:NextNumber(0.65, 1),
+		}
+	end
+	-- lớp sao bự: 7 ngôi loé 4 cánh, nhấp nháy mạnh
+	for i = 1, 7 do
+		local size = gRand:NextNumber(22, 40)
+		local wrap, bars, dot = newSparkle(holder, size, STAR_COLORS[gRand:NextInteger(1, #STAR_COLORS)])
+		stars[#stars + 1] = {
+			f = wrap,
+			kind = 1,
+			bars = bars,
+			dot = dot,
+			base = size,
+			x = gRand:NextNumber(0.06, 0.94),
+			y = gRand:NextNumber(0.06, 0.94),
+			v = gRand:NextNumber(0.004, 0.012),
+			ph = gRand:NextNumber(0, math.pi * 2),
+			tw = gRand:NextNumber(0.9, 1.9),
+			a = 1,
+		}
+	end
+
+	holder.Parent = bg
+	warn("[aThuan] galaxy v2 -> " .. bg:GetFullName() .. " stars=" .. #stars)
+	galaxyLayers[#galaxyLayers + 1] = {
+		root = root,
+		holder = holder,
+		grad = grad,
+		clouds = clouds,
+		stars = stars,
+		meteors = {},
+		nextMeteor = gRand:NextNumber(1.5, 4),
+	}
+	return holder
+end
+
+local function spawnMeteor(L)
+	local holder = L.holder
+	local ok, hs = pcall(function() return holder.AbsoluteSize end)
+	local w = (ok and hs and hs.X > 60) and hs.X or 520
+	local h = (ok and hs and hs.Y > 60) and hs.Y or 300
+
+	local len = gRand:NextNumber(110, 210)
+	local slope = gRand:NextNumber(0.28, 0.52)
+	local dx, dy = 0.62, 0.62 * slope * (w / h)
+	local x0 = gRand:NextNumber(-0.25, 0.45)
+	local y0 = gRand:NextNumber(-0.20, 0.35)
+	local dur = gRand:NextNumber(0.85, 1.5)
+
+	local f = Instance.new("Frame")
+	f.Name = "aThuanMeteor"
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = Color3.fromRGB(232, 240, 255)
+	f.BackgroundTransparency = 0.05
+	f.AnchorPoint = Vector2.new(1, 0.5)
+	f.Size = UDim2.fromOffset(len, gRand:NextNumber(1.6, 2.6))
+	f.Position = UDim2.fromScale(x0, y0)
+	f.Rotation = math.deg(math.atan2(dy * h, dx * w))
+	f.ZIndex = holder.ZIndex
+	f.Parent = holder
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0.00, 1.00),
+		NumberSequenceKeypoint.new(0.55, 0.55),
+		NumberSequenceKeypoint.new(1.00, 0.00),
+	})
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(139, 92, 246)),
+		ColorSequenceKeypoint.new(0.65, Color3.fromRGB(160, 226, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 255, 255)),
+	})
+	g.Parent = f
+	markGalaxy(f); markGalaxy(g)
+	L.meteors[#L.meteors + 1] = { f = f, t = 0, dur = dur, x0 = x0, y0 = y0, dx = dx, dy = dy }
+end
+
+local function findBackground(root)
+	local cur = bgTarget[root]
+	if cur and cur.Parent then return cur end
+	local best, bestScore = nil, -1e9
+	local vpArea = viewportArea()
+	local av = avatarTarget[root]
+	for _, o in ipairs(root:GetDescendants()) do
+		if o ~= av and not galaxyOwned[o] and not bgTarget[root] then
+			local sc = bgScore(o, vpArea)
+			if sc and sc > bestScore then best, bestScore = o, sc end
+		end
+	end
+	if not best then
+		if not dbgOnce.bgNone then
+			dbgOnce.bgNone = true
+			warn("[aThuan] bg: khong tim thay ImageLabel nen ~2:1 trong " .. root:GetFullName())
+		end
+		return nil
+	end
+	bgTarget[root] = best
+	warn("[aThuan] bg -> " .. best:GetFullName()
+		.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
+	return best
+end
+
+local function applyGalaxy(root)
+	local cur = galaxyTarget[root]
+	if cur and cur.Parent then return cur end
+	if cur then galaxyTarget[root] = nil end
+	local bg = findBackground(root)
+	if not bg or not bg.Parent then return nil end
+	-- ẩn ảnh nền cũ đi (chỉ còn lớp galaxy)
 	pcall(function()
-		local cur = bgTarget[root]
-		if cur and cur.Parent then
-			if cur.Image ~= resolved then applyBackground(cur, resolved) end
-			return
-		end
-		local best, bestScore = nil, -1e9
-		local vpArea = viewportArea()
-		local av = avatarTarget[root]
-		for _, o in ipairs(root:GetDescendants()) do
-			if o ~= av then
-				local sc = bgScore(o, vpArea)
-				if sc and sc > bestScore then best, bestScore = o, sc end
+		if bg.Image ~= "" then bg.Image = "" end
+		if bg.ImageTransparency ~= 1 then bg.ImageTransparency = 1 end
+	end)
+	local holder = buildGalaxyLayer(bg, root)
+	galaxyTarget[root] = holder
+	-- script gốc có set lại ảnh nền -> ẩn lại ngay
+	pcall(function()
+		bg:GetPropertyChangedSignal("Image"):Connect(function()
+			if bg.Image ~= "" then
+				bg.Image = ""
+				bg.ImageTransparency = 1
 			end
-		end
-		if not best and not bgTarget[root] then
-			if not dbgOnce.bgNone then
-				dbgOnce.bgNone = true
-				warn("[aThuan] bg: khong tim thay ImageLabel nen ~2:1 trong " .. root:GetFullName())
+		end)
+	end)
+	return holder
+end
+
+local function startGalaxyAnim()
+	local RunService = game:GetService("RunService")
+	local t, acc = 0, 0
+	RunService.RenderStepped:Connect(function(dt)
+		acc = acc + dt
+		if acc < 0.04 then return end -- ~25 fps: đủ mượt mà nhẹ máy
+		local step = acc
+		acc = 0
+		t = t + step
+		for li = #galaxyLayers, 1, -1 do
+			local L = galaxyLayers[li]
+			if not L.holder.Parent then
+				table.remove(galaxyLayers, li)
+				if galaxyTarget[L.root] == L.holder then galaxyTarget[L.root] = nil end
+			else
+				-- tinh vân trôi rất chậm
+				L.clouds[1].Position = UDim2.fromScale(0.16 + math.sin(t * 0.07) * 0.035, 0.22 + math.cos(t * 0.06) * 0.03)
+				L.clouds[2].Position = UDim2.fromScale(0.86 + math.cos(t * 0.05) * 0.035, 0.70 + math.sin(t * 0.08) * 0.03)
+				L.clouds[3].Position = UDim2.fromScale(0.72 + math.sin(t * 0.045 + 1.7) * 0.03, 0.16 + math.cos(t * 0.07 + 0.6) * 0.025)
+				L.clouds[4].Position = UDim2.fromScale(0.22 + math.cos(t * 0.04 + 0.9) * 0.03, 0.84 + math.sin(t * 0.055 + 2.1) * 0.025)
+
+				local stars = L.stars
+				for i = 1, #stars do
+					local st = stars[i]
+					st.y = st.y + st.v * step
+					if st.y > 1.04 then
+						st.y = -0.04
+						st.x = gRand:NextNumber(0, 1)
+					end
+					local k = 0.5 + 0.5 * math.sin(st.ph + t * st.tw) -- 0..1: nhấp nháy
+					if st.kind == 1 then
+						local sc = 0.55 + 0.75 * k
+						st.f.Position = UDim2.fromScale(st.x, st.y)
+						st.f.Size = UDim2.fromOffset(st.base * sc, st.base * sc)
+						local tr = 1 - (0.15 + 0.85 * k)
+						st.bars[1].BackgroundTransparency = tr
+						st.bars[2].BackgroundTransparency = tr
+						st.dot.BackgroundTransparency = math.max(0, tr - 0.25)
+					else
+						st.f.Position = UDim2.fromScale(st.x, st.y)
+						st.f.BackgroundTransparency = 1 - st.a * (0.12 + 0.88 * k)
+					end
+				end
+
+				-- sao băng: thỉnh thoảng bắn 1 vệt
+				L.nextMeteor = L.nextMeteor - step
+				if L.nextMeteor <= 0 then
+					L.nextMeteor = gRand:NextNumber(2.2, 5.5)
+					if #L.meteors < 3 then
+						pcall(spawnMeteor, L)
+					end
+				end
+				for mi = #L.meteors, 1, -1 do
+					local m = L.meteors[mi]
+					m.t = m.t + step
+					local p = m.t / m.dur
+					if p >= 1 then
+						m.f:Destroy()
+						table.remove(L.meteors, mi)
+					else
+						m.f.Position = UDim2.fromScale(m.x0 + m.dx * p, m.y0 + m.dy * p)
+						m.f.BackgroundTransparency = 0.05 + 0.55 * (p * p)
+					end
+				end
 			end
-		end
-		if best then
-			bgTarget[root] = best
-			warn("[aThuan] bg -> " .. best:GetFullName()
-				.. " size=" .. math.floor(best.AbsoluteSize.X) .. "x" .. math.floor(best.AbsoluteSize.Y))
-			applyBackground(best, resolved)
-			-- script gốc đổi lại ảnh nền -> trả về ảnh của mình
-			pcall(function()
-				best:GetPropertyChangedSignal("Image"):Connect(function()
-					if best.Image ~= resolved then applyBackground(best, resolved) end
-				end)
-			end)
 		end
 	end)
 end
@@ -570,7 +906,7 @@ local function softenDecor(root)
 			bg.ImageColor3 = Color3.fromRGB(228, 216, 248)
 		end)
 		for _, o in ipairs(win:GetDescendants()) do
-			if o ~= bg and o ~= av and o ~= win then
+			if o ~= bg and o ~= av and o ~= win and not galaxyOwned[o] then
 				local isImg = o:IsA("ImageLabel") or o:IsA("ImageButton")
 				if isImg or o:IsA("Frame") or o:IsA("CanvasGroup") then
 					local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
@@ -647,57 +983,6 @@ local function swapLogos(root, asset)
 	end)
 end
 
---==================== thay nút âm dương nổi (ngoài cửa sổ hub) ====================
--- Nút bấm nổi để mở/đóng hub nằm ngoài cửa sổ nên swapLogos không với tới.
--- Thay mọi ảnh vuông cỡ nút nổi (26..190px) nằm ngoài cửa sổ hub bằng avatar.
-local outerDone = setmetatable({}, { __mode = "k" })
-
-local function swapOuter(root, asset)
-	if not asset then return end
-	local resolved = pickAsset(asset)
-	pcall(function()
-		local bg = bgTarget[root]
-		local win = bg and windowAnchorOf(bg, viewportArea()) or nil
-		local wpos, wsz = nil, nil
-		if win then
-			local okW = pcall(function() wpos, wsz = win.AbsolutePosition, win.AbsoluteSize end)
-			if not okW then wpos, wsz = nil, nil end
-		end
-		local av = avatarTarget[root]
-		for _, o in ipairs(root:GetDescendants()) do
-			if (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o ~= av and o ~= bg then
-				local ok, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
-				if ok and sz and pos then
-					local inWin = false
-					if wpos and wsz then
-						local cx = pos.X + sz.X * 0.5
-						local cy = pos.Y + sz.Y * 0.5
-						if cx >= wpos.X - 8 and cx <= wpos.X + wsz.X + 8
-							and cy >= wpos.Y - 8 and cy <= wpos.Y + wsz.Y + 8 then
-							inWin = true
-						end
-					end
-					if not inWin then
-						if sz.X >= 26 and sz.X <= 190 and math.abs(sz.X - sz.Y) <= 10 then
-							if outerDone[o] ~= resolved then
-								outerDone[o] = resolved
-								warn("[aThuan] outer icon -> " .. o:GetFullName()
-									.. " size=" .. math.floor(sz.X) .. "x" .. math.floor(sz.Y))
-								applyAvatar(o, resolved)
-								pcall(function()
-									o:GetPropertyChangedSignal("Image"):Connect(function()
-										if o.Image ~= resolved then applyAvatar(o, resolved) end
-									end)
-								end)
-							end
-						end
-					end
-				end
-			end
-		end
-	end)
-end
-
 --==================== hook Instance.new ====================
 local hookOK = pcall(function()
 	local rawNew = Instance.new
@@ -705,8 +990,10 @@ local hookOK = pcall(function()
 	Instance.new = function(cls, parent, ...)
 		local inst = rawNew(cls, parent, ...)
 		pcall(function()
-			if typeof(inst) == "Instance" and inst:IsA("GuiObject") then
-				task.defer(function() pcall(themeTree, inst) end)
+			if typeof(inst) == "Instance" and inst:IsA("GuiObject") and not galaxyOwned[inst] then
+				task.defer(function()
+					if inst.Parent then pcall(themeObject, inst) end
+				end)
 			end
 		end)
 		return inst
@@ -760,41 +1047,668 @@ end)
 
 local avatarAsset2 = resolveAvatar()
 
-warn("[aThuan] patch DEB v8 loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | bg=" .. tostring(pickAsset(CONFIG.Background)))
+warn("[aThuan] patch DEB v14 (web key + autopass + copy key + fnote link + title/avatar/gate) loaded | avatar=" .. tostring(pickAsset(avatarAsset2)) .. " | galaxy v2 | client icon = goc")
 
-local loadOK, loadErr = pcall(function()
-	local src = game:HttpGet(CONFIG.Source)
-	local fn = loadstring(src)
-	if type(fn) ~= "function" then error("loadstring failed") end
-	fn()
-end)
-if not loadOK then
-	warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+local coreStarted = false
+
+local function fireGuiSignal(btn, nm)
+	local okSig, sig = pcall(function() return btn[nm] end)
+	if not okSig or not sig then return false end
+	if type(firesignal) == "function" then
+		if pcall(firesignal, sig) then return true end
+	end
+	if type(getconnections) == "function" then
+		local ok, conns = pcall(getconnections, sig)
+		if ok and type(conns) == "table" then
+			local fired = false
+			for i = 1, #conns do
+				local c = conns[i]
+				if c and c.Fire then
+					if pcall(function() c:Fire() end) then fired = true end
+				elseif c and type(c["function"]) == "function" then
+					if pcall(c["function"]) then fired = true end
+				end
+			end
+			if fired then return true end
+		end
+	end
+	return pcall(function() sig:Fire() end)
 end
 
---==================== vòng quét giữ skin luôn mới ====================
-local function sweep()
-	pcall(function()
-		for _, g in ipairs(CoreGui:GetChildren()) do
-			if g:IsA("ScreenGui") and not preexisting[g] then
-				themeTree(g)
-				for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
-				if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-				swapBackground(g, CONFIG.Background)
-				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+local function clickGuiButton(btn)
+	if not btn then return false end
+	if fireGuiSignal(btn, "MouseButton1Click") then return true end
+	if fireGuiSignal(btn, "Activated") then return true end
+	-- cách cuối: bắn chuột thật vào giữa nút
+	local done = pcall(function()
+		local vim = game:GetService("VirtualInputManager")
+		local pos, sz = btn.AbsolutePosition, btn.AbsoluteSize
+		local x = pos.X + sz.X / 2
+		local y = pos.Y + sz.Y / 2
+		vim:SendMouseButtonEvent(x, y, 0, true, nil, 1)
+		task.wait(0.05)
+		vim:SendMouseButtonEvent(x, y, 0, false, nil, 1)
+	end)
+	return done
+end
+
+-- tự điền key của script gốc vào bảng KEY SYSTEM của nó rồi bấm kiểm tra
+-- v11: đọc thông báo để biết đã qua hay chưa, bấm tối đa vài lần, xong thì dừng
+local INNER_OK = { "chính xác", "chinh xac", "kích hoạt", "kich hoat", "hợp lệ", "hop le", "thành công", "thanh cong", "success", "đang tải", "dang tai" }
+local INNER_FAIL = { "không", "khong", "sai", "lỗi", "loi", "fail", "hết hạn", "het han", "bị tắt", "bi tat" }
+
+local function innerGateTexts(g)
+	local out = {}
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if okd and type(desc) == "table" then
+		for i = 1, #desc do
+			local d = desc[i]
+			local okA, isA = pcall(function() return d:IsA("TextLabel") or d:IsA("TextButton") end)
+			if okA and isA then
+				local t = tostring(d.Text or ""):lower()
+				if #t > 0 then out[#out + 1] = t end
 			end
 		end
+	end
+	return out
+end
+
+local function innerGateStatus(g)
+	local txts = innerGateTexts(g)
+	for i = 1, #txts do
+		local t = txts[i]
+		local bad = false
+		for j = 1, #INNER_FAIL do
+			if t:find(INNER_FAIL[j], 1, true) then bad = true break end
+		end
+		if not bad then
+			for j = 1, #INNER_OK do
+				if t:find(INNER_OK[j], 1, true) then return "ok" end
+			end
+		end
+	end
+	return "wait"
+end
+
+local function autoPassInnerKey(allowList)
+	task.spawn(function()
+		local tries = 0
+		local clicks = 0
+		local lastWarn = ""
+		while tries < 200 do
+			tries = tries + 1
+			local lists = {}
+			pcall(function()
+				for _, g in ipairs(CoreGui:GetChildren()) do
+					if g:IsA("ScreenGui") and not preexisting[g] and not (allowList and allowList[g]) then
+						lists[#lists + 1] = g
+					end
+				end
+				local pg = LP:FindFirstChild("PlayerGui")
+				if pg then
+					for _, g in ipairs(pg:GetChildren()) do
+						if g:IsA("ScreenGui") and not preexisting[g] and not (allowList and allowList[g]) then
+							lists[#lists + 1] = g
+						end
+					end
+				end
+			end)
+			local foundGate = false
+			for _, g in ipairs(lists) do
+				local box, btn = nil, nil
+				local okd, desc = pcall(function() return g:GetDescendants() end)
+				if okd and type(desc) == "table" then
+					for i = 1, #desc do
+						local d = desc[i]
+						if d:IsA("TextBox") and not box then
+							box = d
+						elseif (d:IsA("TextButton") or d:IsA("ImageButton")) and not btn then
+							local t = tostring(d.Text or ""):upper()
+							if t:find("KIỂM TRA", 1, true) or t:find("KIEM TRA", 1, true) or t:find("CHECK KEY", 1, true) or t:find("XÁC NHẬN", 1, true) then
+								btn = d
+							end
+						end
+					end
+				end
+				if box and btn then
+					foundGate = true
+					if innerGateStatus(g) == "ok" then
+						warn("[aThuan] inner gate passed")
+						return
+					end
+					if clicks < 6 then
+						pcall(function() box.Text = CONFIG.Key end)
+						task.wait(0.15)
+						local okc = clickGuiButton(btn)
+						clicks = clicks + 1
+						if clicks == 1 then
+							warn("[aThuan] auto key -> " .. tostring(okc) .. " | key filled")
+						end
+						task.wait(0.5)
+						if innerGateStatus(g) == "ok" then
+							warn("[aThuan] inner gate passed after " .. tostring(clicks) .. " click(s)")
+							return
+						end
+					elseif clicks == 6 then
+						clicks = 7
+						local t = table.concat(innerGateTexts(g), " | ")
+						if t ~= lastWarn then
+							lastWarn = t
+							warn("[aThuan] inner gate chua qua, noi dung: " .. t)
+						end
+					end
+				end
+			end
+			if not foundGate and clicks > 0 then
+				warn("[aThuan] inner gate closed")
+				return
+			end
+			task.wait(0.25)
+		end
+		warn("[aThuan] auto key timeout")
+	end)
+end
+
+local function startCore()
+	if coreStarted then return end
+	coreStarted = true
+	pcall(function()
+		if type(getgenv) == "function" then getgenv().Key = CONFIG.Key end
+		if type(_G) == "table" then _G.Key = CONFIG.Key end
+	end)
+	local loadOK, loadErr = pcall(function()
+		local src = game:HttpGet(CONFIG.Source)
+		local fn = loadstring(src)
+		if type(fn) ~= "function" then error("loadstring failed") end
+		fn()
+	end)
+	if not loadOK then
+		warn("[aThuan BloxFruit] load error: " .. tostring(loadErr))
+	end
+	autoPassInnerKey(nil)
+end
+
+--==================== KEY SYSTEM (kiểm tra key qua web aThuangate) ====================
+local KEY_API  = "https://athuangate-t3k9.web.zaka.live/api/collections/hub_keys/records"
+local KEY_SITE = "https://athuangate-t3k9.web.zaka.live"
+local KEY_LINK = CONFIG.Link   -- link fnote lấy key (nút LẤY LINK KEY dùng cái này)
+
+local HttpSvc = game:GetService("HttpService")
+local UISvc = game:GetService("UserInputService")
+
+local function trimKey(s)
+	s = tostring(s or "")
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function keyIsExpired(exp)
+	if type(exp) ~= "string" or exp == "" then return false end
+	local y, m, d = exp:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+	if not y then return false end
+	local t = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 23, min = 59, sec = 59 })
+	return os.time() > t
+end
+
+local function checkKeyOnWeb(rawKey)
+	local k = trimKey(rawKey)
+	if k == "" then return false, "Bạn chưa nhập key." end
+	if #k > 90 or not k:match("^[%w%-%._]+$") then return false, "Key có ký tự không hợp lệ." end
+	local ok, data = pcall(function()
+		local filter = HttpSvc:UrlEncode("(key='" .. k .. "')")
+		local url = KEY_API .. "?perPage=1&fields=id,key,active,expires&filter=" .. filter
+		return HttpSvc:JSONDecode(game:HttpGet(url, true))
+	end)
+	if not ok or type(data) ~= "table" then
+		return false, "Không kết nối được máy chủ key, thử lại."
+	end
+	local rec = nil
+	if type(data.items) == "table" then rec = data.items[1] end
+	if type(rec) ~= "table" then return false, "Key không tồn tại." end
+	if tostring(rec.key):lower() ~= k:lower() then return false, "Key không tồn tại." end
+	if rec.active == false then return false, "Key đã bị tắt." end
+	if keyIsExpired(rec.expires) then return false, "Key đã hết hạn." end
+	return true, k
+end
+
+local function copyToClipboard(txt)
+	local done = false
+	local gv = nil
+	pcall(function()
+		if type(getgenv) == "function" then gv = getgenv() end
+	end)
+	if type(gv) == "table" then
+		local names = { "setclipboard", "toclipboard", "set_clipboard" }
+		for i = 1, #names do
+			local f = gv[names[i]]
+			if type(f) == "function" then
+				if pcall(f, txt) then done = true end
+			end
+		end
+	end
+	if not done and type(setclipboard) == "function" then
+		if pcall(setclipboard, txt) then done = true end
+	end
+	return done
+end
+
+local function showKeyGate()
+	local gate = Instance.new("ScreenGui")
+	gate.Name = "aThuanKeyGate"
+	gate.ResetOnSpawn = false
+	gate.IgnoreGuiInset = true
+	gate.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gate.DisplayOrder = 900
+	gate.Parent = CoreGui
+	preexisting[gate] = true
+
+	local dim = Instance.new("Frame")
+	dim.Name = "dim"
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.fromRGB(4, 2, 14)
+	dim.BackgroundTransparency = 0.28
+	dim.BorderSizePixel = 0
+	dim.Active = true
+	dim.Parent = gate
+
+	local panel = Instance.new("Frame")
+	panel.Name = "panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(470, 344)
+	panel.BackgroundColor3 = Color3.fromRGB(18, 9, 46)
+	panel.BorderSizePixel = 0
+	panel.Active = true
+	panel.Parent = dim
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 18)
+	corner.Parent = panel
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = P.violet
+	stroke.Thickness = 1.6
+	stroke.Transparency = 0.25
+	stroke.Parent = panel
+
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(30, 13, 70)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(46, 20, 104)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(14, 8, 40)),
+	})
+	grad.Parent = panel
+
+	local vs = Vector2.new(1280, 720)
+	pcall(function()
+		if workspace.CurrentCamera then vs = workspace.CurrentCamera.ViewportSize end
+	end)
+	local sc = math.min((vs.X - 28) / 470, (vs.Y - 28) / 344)
+	sc = math.clamp(sc, 0.55, 1)
+	local uis = Instance.new("UIScale")
+	uis.Scale = sc
+	uis.Parent = panel
+
+	-- thanh tiêu đề (kéo được)
+	local header = Instance.new("Frame")
+	header.Name = "header"
+	header.Size = UDim2.new(1, 0, 0, 44)
+	header.BackgroundTransparency = 1
+	header.Active = true
+	header.Parent = panel
+
+	local title = Instance.new("TextLabel")
+	title.Name = "title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(22, 8)
+	title.Size = UDim2.fromOffset(240, 28)
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 22
+	title.TextColor3 = P.text
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = "KEY SYSTEM"
+	title.Parent = header
+
+	local chip = Instance.new("TextLabel")
+	chip.Name = "lang"
+	chip.BackgroundColor3 = Color3.fromRGB(44, 22, 96)
+	chip.BorderSizePixel = 0
+	chip.Position = UDim2.new(1, -70, 0, 12)
+	chip.Size = UDim2.fromOffset(46, 24)
+	chip.Font = Enum.Font.GothamBold
+	chip.TextSize = 13
+	chip.TextColor3 = P.cyan
+	chip.Text = "VI"
+	chip.Parent = header
+	local chipC = Instance.new("UICorner")
+	chipC.CornerRadius = UDim.new(0, 8)
+	chipC.Parent = chip
+
+	local line = Instance.new("Frame")
+	line.Name = "line"
+	line.BorderSizePixel = 0
+	line.BackgroundColor3 = P.violet
+	line.BackgroundTransparency = 0.55
+	line.Position = UDim2.new(0, 18, 0, 44)
+	line.Size = UDim2.new(1, -36, 0, 1)
+	line.Parent = panel
+
+	local sub = Instance.new("TextLabel")
+	sub.Name = "sub"
+	sub.BackgroundTransparency = 1
+	sub.Position = UDim2.fromOffset(22, 56)
+	sub.Size = UDim2.new(1, -44, 0, 22)
+	sub.Font = Enum.Font.Gotham
+	sub.TextSize = 15
+	sub.TextColor3 = P.textDim
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Text = "Nhập key của bạn để vào hub"
+	sub.Parent = panel
+
+	local box = Instance.new("TextBox")
+	box.Name = "keybox"
+	box.BackgroundColor3 = Color3.fromRGB(28, 14, 62)
+	box.BorderSizePixel = 0
+	box.Position = UDim2.fromOffset(22, 86)
+	box.Size = UDim2.new(1, -44, 0, 46)
+	box.Font = Enum.Font.Code
+	box.TextSize = 17
+	box.TextColor3 = P.text
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.PlaceholderText = "Dán key của bạn vào đây..."
+	box.PlaceholderColor3 = Color3.fromRGB(140, 120, 180)
+	box.Text = ""
+	box.Parent = panel
+	local boxC = Instance.new("UICorner")
+	boxC.CornerRadius = UDim.new(0, 10)
+	boxC.Parent = box
+	local boxS = Instance.new("UIStroke")
+	boxS.Color = P.violet
+	boxS.Transparency = 0.45
+	boxS.Thickness = 1.2
+	boxS.Parent = box
+	local boxPad = Instance.new("UIPadding")
+	boxPad.PaddingLeft = UDim.new(0, 14)
+	boxPad.PaddingRight = UDim.new(0, 14)
+	boxPad.Parent = box
+
+	local status = Instance.new("TextLabel")
+	status.Name = "status"
+	status.BackgroundTransparency = 1
+	status.Position = UDim2.fromOffset(24, 138)
+	status.Size = UDim2.new(1, -48, 0, 22)
+	status.Font = Enum.Font.GothamMedium
+	status.TextSize = 15
+	status.TextColor3 = P.textDim
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.Text = " "
+	status.Parent = panel
+
+	local function makeBtn(name, text, xOff, bg1, bg2, txtCol)
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.BackgroundColor3 = bg1
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = true
+		b.Position = UDim2.fromOffset(xOff, 172)
+		b.Size = UDim2.fromOffset(204, 46)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 15
+		b.TextColor3 = txtCol
+		b.Text = text
+		b.Parent = panel
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 12)
+		c.Parent = b
+		local g = Instance.new("UIGradient")
+		g.Rotation = 20
+		g.Color = ColorSequence.new(bg1, bg2)
+		g.Parent = b
+		return b
+	end
+
+	local btnLink = makeBtn("btnLink", "LẤY LINK KEY", 22,
+		Color3.fromRGB(14, 116, 144), Color3.fromRGB(6, 182, 212), Color3.fromRGB(6, 12, 24))
+	local btnCheck = makeBtn("btnCheck", "KIỂM TRA KEY", 244,
+		Color3.fromRGB(109, 40, 217), Color3.fromRGB(168, 85, 247), P.text)
+
+	local note = Instance.new("TextLabel")
+	note.Name = "note"
+	note.BackgroundColor3 = Color3.fromRGB(26, 13, 58)
+	note.BackgroundTransparency = 0.25
+	note.BorderSizePixel = 0
+	note.Position = UDim2.fromOffset(22, 236)
+	note.Size = UDim2.new(1, -44, 0, 62)
+	note.Font = Enum.Font.Gotham
+	note.TextSize = 13
+	note.TextColor3 = P.textDim
+	note.TextWrapped = true
+	note.TextXAlignment = Enum.TextXAlignment.Left
+	note.TextYAlignment = Enum.TextYAlignment.Center
+	note.Text = "  Lấy key tại: " .. KEY_LINK .. "\n  Key tắt hoặc hết hạn sẽ không vào được hub."
+	note.Parent = panel
+	local noteC = Instance.new("UICorner")
+	noteC.CornerRadius = UDim.new(0, 10)
+	noteC.Parent = note
+	local notePad = Instance.new("UIPadding")
+	notePad.PaddingLeft = UDim.new(0, 10)
+	notePad.PaddingRight = UDim.new(0, 10)
+	notePad.Parent = note
+
+	local foot = Instance.new("TextLabel")
+	foot.Name = "foot"
+	foot.BackgroundTransparency = 1
+	foot.Position = UDim2.fromOffset(22, 304)
+	foot.Size = UDim2.new(1, -44, 0, 26)
+	foot.Font = Enum.Font.GothamBold
+	foot.TextSize = 14
+	foot.TextColor3 = P.violet2
+	foot.Text = CONFIG.Name
+	foot.Parent = panel
+
+	-- kéo bảng
+	local dragging = false
+	local dragStart = nil
+	local startPos = nil
+	header.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = inp.Position
+			startPos = panel.Position
+		end
+	end)
+	header.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	local conn = UISvc.InputChanged:Connect(function(inp)
+		if dragging and dragStart then
+			if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+				local d = inp.Position - dragStart
+				panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+					startPos.Y.Scale, startPos.Y.Offset + d.Y)
+			end
+		end
+	end)
+	gate.Destroying:Connect(function()
+		pcall(function() conn:Disconnect() end)
+	end)
+
+	local busy = false
+
+	local function setStatus(txt, col)
+		status.Text = txt
+		status.TextColor3 = col or P.textDim
+	end
+
+	local function doCheck()
+		if busy then return end
+		local k = trimKey(box.Text)
+		if k == "" then
+			setStatus("Bạn chưa nhập key.", Color3.fromRGB(248, 113, 113))
+			return
+		end
+		busy = true
+		setStatus("Đang kiểm tra key...", P.textDim)
+		btnCheck.Text = "ĐANG KIỂM TRA..."
+		task.spawn(function()
+			local ok, msg = checkKeyOnWeb(k)
+			if ok then
+				setStatus("Key hợp lệ ✔ Đang mở hub...", Color3.fromRGB(74, 222, 128))
+				pcall(function()
+					if type(getgenv) == "function" then getgenv().aThuanKey = msg end
+				end)
+				task.wait(0.35)
+				pcall(function() gate:Destroy() end)
+				startCore()
+			else
+				setStatus("✕ " .. tostring(msg), Color3.fromRGB(248, 113, 113))
+				btnCheck.Text = "KIỂM TRA KEY"
+				busy = false
+			end
+		end)
+	end
+
+	btnCheck.Activated:Connect(doCheck)
+
+	btnLink.Activated:Connect(function()
+		local copied = copyToClipboard(KEY_LINK)
+		if copied then
+			setStatus("Đã copy link: " .. KEY_LINK, P.cyan)
+		else
+			setStatus("Link key: " .. KEY_LINK, P.cyan)
+		end
+	end)
+
+	box.FocusLost:Connect(function(enterPressed)
+		if enterPressed then doCheck() end
+	end)
+
+	setStatus(" ", P.textDim)
+
+	-- bảng key tự vẽ: đánh dấu để sweep/hook không sơn đè lên
+	pcall(function()
+		for _, o in ipairs(gate:GetDescendants()) do galaxyOwned[o] = true end
+		galaxyOwned[gate] = true
+	end)
+	return gate
+end
+
+local function gateHas(node, nm)
+	if not node then return false end
+	local ok, d = pcall(function() return node:GetDescendants() end)
+	if ok and type(d) == "table" then
+		for i = 1, #d do
+			if d[i].Name == nm then return true end
+		end
+	end
+	return false
+end
+
+local keyGate = nil
+local function openKeyGate()
+	if keyGate and keyGate.Parent then return end
+	local ok, g = pcall(showKeyGate)
+	if ok then
+		keyGate = g
+		warn("[aThuan] key gate ready | box=" .. tostring(gateHas(g, "keybox")) .. " btn=" .. tostring(gateHas(g, "btnCheck")))
+	else
+		warn("[aThuan] gate error: " .. tostring(g))
+	end
+end
+openKeyGate()
+
+-- canh bảng key: nếu thiếu ô nhập / nút thì dựng lại
+task.spawn(function()
+	while true do
+		task.wait(1)
+		pcall(function()
+			if keyGate and keyGate.Parent then
+				if not gateHas(keyGate, "keybox") or not gateHas(keyGate, "btnCheck") then
+					warn("[aThuan] gate thieu o nhap hoac nut -> dung lai")
+					keyGate:Destroy()
+					keyGate = nil
+					openKeyGate()
+				end
+			end
+		end)
+	end
+end)
+
+--==================== vòng quét giữ skin luôn mới (bản nhẹ) ====================
+-- Bản cũ quét GetDescendants toàn bộ mỗi 0.3s + chạy lại softenDecor/logo/outer -> tụt fps.
+-- Bản này: chỉ quét lại khi có object mới (bắt bằng DescendantAdded), phần nặng có giãn cách.
+local seen = setmetatable({}, { __mode = "k" })
+local guiState = setmetatable({}, { __mode = "k" })
+local watched = setmetatable({}, { __mode = "k" })
+local dirty = setmetatable({}, { __mode = "k" })
+local scannedOnce = setmetatable({}, { __mode = "k" })
+
+local function watchGui(g)
+	if watched[g] then return end
+	watched[g] = true
+	pcall(function()
+		g.DescendantAdded:Connect(function()
+			dirty[g] = true
+		end)
+	end)
+end
+
+local function sweepGui(g)
+	local st = guiState[g]
+	if not st then
+		st = { heavyAt = 0 }
+		guiState[g] = st
+	end
+
+	local desc = g:GetDescendants()
+	local newCount = 0
+	for i = 1, #desc do
+		local o = desc[i]
+		if not seen[o] then
+			seen[o] = true
+			newCount = newCount + 1
+			if o:IsA("GuiObject") and not galaxyOwned[o] then
+				pcall(themeObject, o)
+				if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+					pcall(fixTextObject, o)
+				end
+			end
+		end
+	end
+
+	local now = os.clock()
+	local needHeavy = (newCount > 0)
+		or (not galaxyTarget[g])
+		or (not bgTarget[g])
+		or (not avatarTarget[g])
+	if needHeavy and (now - st.heavyAt) >= 1.2 then
+		st.heavyAt = now
+		if avatarAsset2 then swapAvatar(g, avatarAsset2) end
+		applyGalaxy(g)
+		softenDecor(g)
+		if avatarAsset2 then
+			swapLogos(g, avatarAsset2)
+		end
+	end
+end
+
+local function sweep()
+	pcall(function()
+		local list = {}
+		for _, g in ipairs(CoreGui:GetChildren()) do list[#list + 1] = g end
 		local pg = LP:FindFirstChild("PlayerGui")
 		if pg then
-			for _, g in ipairs(pg:GetChildren()) do
-				if g:IsA("ScreenGui") and not preexisting[g] then
-					themeTree(g)
-					for _, o in ipairs(g:GetDescendants()) do fixTextObject(o) end
-					if avatarAsset2 then swapAvatar(g, avatarAsset2) end
-					swapBackground(g, CONFIG.Background)
-				softenDecor(g)
-				if avatarAsset2 then swapLogos(g, avatarAsset2); swapOuter(g, avatarAsset2) end
+			for _, g in ipairs(pg:GetChildren()) do list[#list + 1] = g end
+		end
+		for _, g in ipairs(list) do
+			if g:IsA("ScreenGui") and not preexisting[g] then
+				watchGui(g)
+				if dirty[g] or not scannedOnce[g] then
+					scannedOnce[g] = true
+					dirty[g] = false
+					sweepGui(g)
 				end
 			end
 		end
@@ -802,12 +1716,307 @@ local function sweep()
 end
 
 task.spawn(function()
-	for i = 1, 150 do
+	for i = 1, 40 do
 		sweep()
-		task.wait(0.3)
+		task.wait(0.25)
 	end
 	while true do
-		task.wait(2)
+		task.wait(1.5)
 		sweep()
+	end
+end)
+
+startGalaxyAnim()
+
+--==================== v13: nút COPY KEY trên bảng key gốc của script ====================
+local COPY_BTN_NAME = "aThuanCopyKeyBtn"
+
+local function findCopyTargets()
+	local out = {}
+	pcall(function()
+		for _, g in ipairs(CoreGui:GetChildren()) do
+			if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then out[#out + 1] = g end
+		end
+	end)
+	pcall(function()
+		local pg = LP and LP:FindFirstChild("PlayerGui")
+		if pg then
+			for _, g in ipairs(pg:GetChildren()) do
+				if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then out[#out + 1] = g end
+			end
+		end
+	end)
+	return out
+end
+
+-- tìm ô nhập + nút kiểm tra của bảng key gốc; nếu đã có nút copy thì trả nil
+local function gateInnerBox(g)
+	local box, btn = nil, nil
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if not okd or type(desc) ~= "table" then return nil end
+	for i = 1, #desc do
+		local d = desc[i]
+		if d.Name == COPY_BTN_NAME then return nil end
+		local okA, isBox = pcall(function() return d:IsA("TextBox") end)
+		if okA and isBox and not box then
+			box = d
+		else
+			local okB, isBtn = pcall(function() return d:IsA("TextButton") or d:IsA("ImageButton") end)
+			if okB and isBtn and not btn then
+				local t = tostring(d.Text or ""):upper()
+				if t:find("KIỂM TRA", 1, true) or t:find("KIEM TRA", 1, true) or t:find("CHECK", 1, true) or t:find("XÁC NHẬN", 1, true) or t:find("LOGIN", 1, true) then
+					btn = d
+				end
+			end
+		end
+	end
+	if box and btn then return box end
+	return nil
+end
+
+local function addCopyKeyBtn(box)
+	local panel = box.Parent
+	local okP = false
+	pcall(function() okP = panel ~= nil and panel:IsA("GuiObject") end)
+	if not okP then
+		local node = box
+		local hit = nil
+		for _ = 1, 6 do
+			if not node then break end
+			local okN = false
+			pcall(function() okN = node:IsA("GuiObject") end)
+			if okN then hit = node break end
+			node = node.Parent
+		end
+		panel = hit or box
+	end
+	if not panel then return nil end
+
+	local b = Instance.new("TextButton")
+	b.Name = COPY_BTN_NAME
+	b.Text = "📋 COPY KEY"
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.TextColor3 = Color3.fromRGB(6, 12, 24)
+	b.BackgroundColor3 = Color3.fromRGB(34, 211, 238)
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = true
+	b.ZIndex = 50
+	b.Parent = panel
+	galaxyOwned[b] = true
+	pcall(function()
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = b
+	end)
+
+	local function place()
+		pcall(function()
+			local ap, asz = box.AbsolutePosition, box.AbsoluteSize
+			local pp, psz = panel.AbsolutePosition, panel.AbsoluteSize
+			if not ap or not asz or not pp or not psz then return end
+			if asz.X <= 0 or asz.Y <= 0 or psz.X <= 0 or psz.Y <= 0 then return end
+			local w = math.clamp(asz.X * 0.30, 82, 122)
+			local h = math.max(asz.Y - 8, 26)
+			local px = (ap.X + asz.X - w - 4 - pp.X) / psz.X
+			local py = (ap.Y + (asz.Y - h) / 2 - pp.Y) / psz.Y
+			if px < 0 or py < 0 then return end
+			b.Position = UDim2.fromScale(px, py)
+			b.Size = UDim2.fromScale(w / psz.X, h / psz.Y)
+		end)
+	end
+	place()
+
+	b.Activated:Connect(function()
+		local copied = copyToClipboard(CONFIG.Key)
+		pcall(function()
+			if box and box.Parent then box.Text = CONFIG.Key end
+		end)
+		pcall(function() b.Text = copied and "✔ ĐÃ COPY KEY" or "✔ ĐÃ ĐIỀN KEY" end)
+		task.delay(1.4, function()
+			pcall(function()
+				if b and b.Parent then b.Text = "📋 COPY KEY" end
+			end)
+		end)
+	end)
+
+	return { btn = b, place = place }
+end
+
+--==================== v14: tieu de + avatar noi + bang key goc ====================
+-- 1) Tieu de hub "YIN HUB" -> "aThuan BloxFruit" (bam ca khi script goc set lai Text)
+-- 2) Avatar bat-quai (nut noi goc tren trai) -> avatar cua aThuan
+-- 3) Bang key goc: nut "LAY LINK KEY" -> "COPY KEY MIEN PHÍ" (bam la copy key),
+--    chu "@Iboiyz" -> "athuanmod"
+local GATE_NEW_BTN = "aThuanCopyKeyV14"
+local GATE_COPY_TEXT = "COPY KEY MIEN PHÍ"
+local GATE_HANDLE = "athuanmod"
+
+local v14TextWired = setmetatable({}, { __mode = "k" })
+local v14LogoWired = setmetatable({}, { __mode = "k" })
+
+local function v14FixLabel(o)
+	if galaxyOwned[o] then return end
+	local ok, t = pcall(function() return o.Text end)
+	if not (ok and type(t) == "string" and t ~= "") then return end
+	local nt = t
+	if brandMatch(nt) and nt ~= CONFIG.Name then
+		nt = CONFIG.Name
+	end
+	if nt:lower():find("iboiyz", 1, true) then
+		nt = nt:gsub("[@]?[Ii][Bb][Oo][Ii][Yy][Zz]", GATE_HANDLE)
+		nt = nt:gsub("@%s*" .. GATE_HANDLE, GATE_HANDLE)
+	end
+	if nt:find(CONFIG.OldLink, 1, true) then
+		nt = fixLink(nt)
+	end
+	if nt ~= t then pcall(function() o.Text = nt end) end
+end
+
+local function v14WireText(o)
+	if v14TextWired[o] then return end
+	v14TextWired[o] = true
+	pcall(function()
+		o:GetPropertyChangedSignal("Text"):Connect(function()
+			v14FixLabel(o)
+		end)
+	end)
+end
+
+local function v14CoverLinkBtn(orig)
+	local parent = orig.Parent
+	if not parent then return end
+	pcall(function() orig.Active = false end)
+	pcall(function() orig.Text = GATE_COPY_TEXT end)
+	if parent:FindFirstChild(GATE_NEW_BTN) then return end
+
+	local b = Instance.new("TextButton")
+	b.Name = GATE_NEW_BTN
+	b.Text = GATE_COPY_TEXT
+	b.AutoButtonColor = true
+	b.BorderSizePixel = 0
+	b.BackgroundColor3 = Color3.fromRGB(34, 211, 238)
+	b.TextColor3 = Color3.fromRGB(6, 12, 24)
+	b.Font = Enum.Font.GothamBold
+	b.TextScaled = true
+	b.ZIndex = 60
+	pcall(function()
+		b.AnchorPoint = orig.AnchorPoint
+		b.Position = orig.Position
+		b.Size = orig.Size
+	end)
+	b.Parent = parent
+	galaxyOwned[b] = true
+	pcall(function()
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = b
+	end)
+
+	local fired = false
+	local function hit()
+		if fired then return end
+		fired = true
+		local okc = copyToClipboard(CONFIG.Key)
+		pcall(function() b.Text = okc and "✔ ĐÃ COPY KEY" or CONFIG.Key end)
+		task.delay(1.6, function()
+			fired = false
+			pcall(function() if b.Parent then b.Text = GATE_COPY_TEXT end end)
+		end)
+	end
+	pcall(function() b.Activated:Connect(hit) end)
+	pcall(function() b.MouseButton1Click:Connect(hit) end)
+	warn("[aThuan] v14: doi nut LAY LINK KEY -> COPY KEY MIEN PHI")
+end
+
+local function v14PatchGate(g)
+	if g == keyGate then return end
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if not okd or type(desc) ~= "table" then return end
+	for i = 1, #desc do
+		local d = desc[i]
+		local okT, t = pcall(function() return d.Text end)
+		if okT and type(t) == "string" then
+			v14WireText(d)
+			v14FixLabel(d)
+			local okB, isBtn = pcall(function() return d:IsA("TextButton") end)
+			if okB and isBtn and not galaxyOwned[d] and d.Name ~= GATE_NEW_BTN then
+				local u = t:upper()
+				if u:find("LINK KEY", 1, true) or u:find("LẤY LINK", 1, true)
+					or u:find("GET KEY", 1, true) or u:find("LẤY KEY", 1, true) then
+					v14CoverLinkBtn(d)
+				end
+			end
+		end
+	end
+end
+
+local function v14IsInside(o, ancestor)
+	if not ancestor then return false end
+	local p = o.Parent
+	local guard = 0
+	while p and guard < 40 do
+		if p == ancestor then return true end
+		p = p.Parent
+		guard = guard + 1
+	end
+	return false
+end
+
+local function v14FloatLogos(g, asset)
+	local resolved = pickAsset(asset)
+	if not resolved then return end
+	local okd, desc = pcall(function() return g:GetDescendants() end)
+	if not okd or type(desc) ~= "table" then return end
+	local bg = bgTarget[g]
+	local win = nil
+	if bg then win = windowAnchorOf(bg, viewportArea()) end
+	for i = 1, #desc do
+		local o = desc[i]
+		local okI, isImg = pcall(function()
+			return o:IsA("ImageLabel") or o:IsA("ImageButton")
+		end)
+		if okI and isImg and not galaxyOwned[o] and o ~= avatarTarget[g] and o ~= bg then
+			local okS, sz, pos = pcall(function() return o.AbsoluteSize, o.AbsolutePosition end)
+			if okS and sz and pos and sz.X >= 26 and sz.X <= 140 and math.abs(sz.X - sz.Y) <= 18 then
+				if pos.X <= 260 and pos.Y <= 260 then
+					local insideWin = win and v14IsInside(o, win)
+					if not insideWin then
+						if v14LogoWired[o] ~= resolved then
+							v14LogoWired[o] = resolved
+							pcall(function() warn("[aThuan] v14 avatar noi -> " .. o:GetFullName()) end)
+							applyAvatar(o, resolved)
+							pcall(function()
+								o:GetPropertyChangedSignal("Image"):Connect(function()
+									if o.Image ~= resolved then applyAvatar(o, resolved) end
+								end)
+							end)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		pcall(function()
+			local list = {}
+			for _, g in ipairs(CoreGui:GetChildren()) do
+				if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then list[#list + 1] = g end
+			end
+			local pg = LP and LP:FindFirstChild("PlayerGui")
+			if pg then
+				for _, g in ipairs(pg:GetChildren()) do
+					if g:IsA("ScreenGui") and not preexisting[g] and g ~= keyGate then list[#list + 1] = g end
+				end
+			end
+			for _, g in ipairs(list) do
+				v14PatchGate(g)
+				if avatarAsset2 then v14FloatLogos(g, avatarAsset2) end
+			end
+		end)
 	end
 end)
