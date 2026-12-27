@@ -619,26 +619,25 @@ do
         end
     end
 end
-
--- ============ THIÊN HÀ CHO MENU: NỀN GALAXY + VIỀN PHÁT SÁNG + SAO ============
--- Trang trí nằm trên lớp riêng (tên aThuanGalaxy), không chặn bấm nút của menu.
+-- ============ ĐỘNG CƠ THEME: TÍM GALAXY + SAO BĂNG ============
+-- Chạy ngay từ lúc load, KHÔNG chờ cờ keyPassed; menu hub xuất hiện là tự trang trí.
 do
-    local DO_TRONG = 0.45 -- độ trong của các ô trong menu (0 = đặc, 1 = trong suốt)
+    local DO_TRONG = 0.5   -- độ trong của các ô lớn trong menu (0 = đặc, 1 = trong suốt)
     local hubGuis = {}
+    local glassed = setmetatable({}, { __mode = "k" })
+    local checkedAt = setmetatable({}, { __mode = "k" })
 
-    local function listScreenGuis()
-        local found = {}
-        for _, root in ipairs(getOverlayRoots()) do
-            pcall(function()
-                for _, obj in ipairs(root:GetDescendants()) do
-                    if obj:IsA("ScreenGui") then found[obj] = true end
-                end
-            end)
-        end
-        return found
+    local function dbg(msg)
+        pcall(function() print("[aThuan-theme] " .. tostring(msg)) end)
     end
 
-    -- ===== ĐỔI MÀU: ĐỎ / HỒNG ĐỎ -> TÍM GALAXY (chạy lại liên tục) =====
+    local function rootsList()
+        local ok, r = pcall(getOverlayRoots)
+        if ok and type(r) == "table" then return r end
+        return { PlayerGui }
+    end
+
+    -- ===== ĐỔI MÀU: ĐỎ / HỒNG ĐỎ -> TÍM GALAXY =====
     -- Trả nil = không phải màu đỏ -> giữ nguyên.
     local function toGalaxy(c, isBg, big)
         if not c then return nil end
@@ -650,59 +649,59 @@ do
         local nv = v
         if isBg then
             if big then
-                nv = math.min(v, 0.38) -- mảng nền lớn: tím vũ trụ tối
+                nv = math.min(v, 0.42)           -- mảng nền lớn: tím vũ trụ tối
             else
-                nv = math.clamp(v, 0.35, 0.80) -- nút nhỏ: tím neon
+                nv = math.clamp(v, 0.35, 0.85)   -- nút nhỏ: tím neon
             end
         end
         return Color3.fromHSV(nh, ns, nv)
     end
 
     local function shiftObj(obj)
+        local changed = false
         local isText = obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")
         if isText then
             local tc = toGalaxy(obj.TextColor3, false, false)
-            if tc then obj.TextColor3 = tc end
+            if tc then obj.TextColor3 = tc; changed = true end
             if obj:IsA("TextBox") then
                 local pc = toGalaxy(obj.PlaceholderColor3, false, false)
-                if pc then obj.PlaceholderColor3 = pc end
+                if pc then obj.PlaceholderColor3 = pc; changed = true end
             end
-            if (obj:IsA("TextLabel") or obj:IsA("TextButton")) then
-                if obj.TextStrokeTransparency < 0.95 then
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                if (obj.TextStrokeTransparency or 0) < 0.95 then
                     local sc = toGalaxy(obj.TextStrokeColor3, false, false)
-                    if sc then obj.TextStrokeColor3 = sc end
+                    if sc then obj.TextStrokeColor3 = sc; changed = true end
                 end
             end
             local tsz = obj.AbsoluteSize
             local bg = toGalaxy(obj.BackgroundColor3, true, (tsz.X * tsz.Y) >= 16000)
-            if bg then obj.BackgroundColor3 = bg end
+            if bg then obj.BackgroundColor3 = bg; changed = true end
         elseif obj:IsA("GuiObject") then
             local sz = obj.AbsoluteSize
-            local big = (sz.X * sz.Y) >= 16000
-            local bg = toGalaxy(obj.BackgroundColor3, true, big)
-            if bg then obj.BackgroundColor3 = bg end
+            local bg = toGalaxy(obj.BackgroundColor3, true, (sz.X * sz.Y) >= 16000)
+            if bg then obj.BackgroundColor3 = bg; changed = true end
         end
         if obj:IsA("CanvasGroup") then
             local gc = toGalaxy(obj.GroupColor3, false, false)
-            if gc then obj.GroupColor3 = gc end
+            if gc then obj.GroupColor3 = gc; changed = true end
         end
         if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
             local ic = toGalaxy(obj.ImageColor3, false, false)
-            if ic then obj.ImageColor3 = ic end
-            -- ảnh nền lớn (banner/viền đỏ dán bằng texture) -> làm mờ/hide để lộ nền thiên hà
+            if ic then obj.ImageColor3 = ic; changed = true end
+            -- ảnh nền lớn (banner / viền đỏ dán bằng texture) -> làm mờ để lộ nền thiên hà
             local isz = obj.AbsoluteSize
             local area = isz.X * isz.Y
             local nm = string.lower(obj.Name or "")
             local keep = string.find(nm, "avatar", 1, true) or string.find(nm, "logo", 1, true)
                 or string.find(nm, "icon", 1, true)
-            if not keep and area >= 6000 and obj.Visible then
-                local want = area >= 12000 and 1 or 0.85
-                if obj.ImageTransparency < want then obj.ImageTransparency = want end
+            if not keep and area >= 4000 and obj.Visible then
+                local want = area >= 8000 and 1 or 0.9
+                if (obj.ImageTransparency or 0) < want then obj.ImageTransparency = want end
             end
         end
         if obj:IsA("UIStroke") then
             local sc = toGalaxy(obj.Color, false, false)
-            if sc then obj.Color = sc end
+            if sc then obj.Color = sc; changed = true end
         elseif obj:IsA("UIGradient") then
             local seq = obj.Color
             if seq then
@@ -722,6 +721,21 @@ do
                 if changed then obj.Color = ColorSequence.new(pts) end
             end
         end
+        return changed
+    end
+
+    -- gắn móc theo dõi: hub vẽ lại màu đỏ là lập tức đổi tím ngay, không chờ vòng quét
+    local hooked = setmetatable({}, { __mode = "k" })
+    local function hookObj(obj)
+        if hooked[obj] then return end
+        hooked[obj] = true
+        for _, prop in ipairs({ "BackgroundColor3", "TextColor3", "ImageColor3", "GroupColor3", "Color" }) do
+            pcall(function()
+                obj:GetPropertyChangedSignal(prop):Connect(function()
+                    pcall(shiftObj, obj)
+                end)
+            end)
+        end
     end
 
     local function paintTree(gui)
@@ -729,26 +743,62 @@ do
         pcall(function()
             for _, d in ipairs(gui:GetDescendants()) do
                 if d.Name ~= "aThuanGalaxy" and not d:FindFirstAncestor("aThuanGalaxy") then
-                    pcall(shiftObj, d)
+                    local ok, ch = pcall(shiftObj, d)
+                    if ok and ch and not hooked[d] then pcall(hookObj, d) end
                 end
             end
         end)
     end
 
-    local isHubGui
-    local function titleHubGuis()
-        local guis = {}
-        for _, root in ipairs(getOverlayRoots()) do
-            pcall(function()
-                for _, obj in ipairs(root:GetDescendants()) do
-                    if obj:IsA("ScreenGui") then
-                        local ok = isHubGui(obj)
-                        if ok then guis[obj] = true end
+    -- ===== NHẬN DIỆN GUI CỦA HUB =====
+    local HUB_WORDS = { "automation", "teleport", "visuals", "raids", "pvp", "combat", "christmas" }
+    local function isHubGui(gui)
+        if not gui or not gui.Parent then return false, nil end
+        if HUB_SKIP_NAMES[gui.Name] or gui.Name == "aThuanGate" then return false, nil end
+        local nm = string.lower(gui.Name or "")
+        if string.find(nm, "ajjans", 1, true) or string.find(nm, "athuan", 1, true)
+            or string.find(nm, "bloxfruit", 1, true) then
+            return true, nil
+        end
+        local hits, title = 0, nil
+        pcall(function()
+            for _, d in ipairs(gui:GetDescendants()) do
+                if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+                    local t = string.lower(d.Text or "")
+                    if t ~= "" then
+                        if string.find(t, "ajjans", 1, true) or string.find(t, "athuan", 1, true)
+                            or string.find(t, "bloxfruit", 1, true) or string.find(t, "blox fruit", 1, true) then
+                            title = title or d
+                        end
+                        for _, w in ipairs(HUB_WORDS) do
+                            if string.find(t, w, 1, true) then hits = hits + 1 break end
+                        end
                     end
                 end
-            end)
+            end
+        end)
+        return (title ~= nil or hits >= 3), title
+    end
+
+    -- quét ScreenGui trong các root (chỉ đi sâu tối đa 3 tầng cho nhẹ)
+    local function collectGuis()
+        local out = {}
+        local function walk(node, depth)
+            if depth > 5 then return end
+            local ok, kids = pcall(function() return node:GetChildren() end)
+            if not ok or type(kids) ~= "table" then return end
+            for _, c in ipairs(kids) do
+                if c:IsA("ScreenGui") then
+                    out[c] = true
+                else
+                    walk(c, depth + 1)
+                end
+            end
         end
-        return guis
+        for _, root in ipairs(rootsList()) do
+            pcall(function() walk(root, 1) end)
+        end
+        return out
     end
 
     -- ===== HÀM PHỤ =====
@@ -794,10 +844,11 @@ do
     end
 
     local function spawnStar(sky)
-        local w, h = math.floor(sky.AbsoluteSize.X), math.floor(sky.AbsoluteSize.Y)
+        local w = math.floor(sky.AbsoluteSize.X)
+        local h = math.floor(sky.AbsoluteSize.Y)
         if w < 100 or h < 100 then return end
         local z = math.max(50, math.floor(tonumber(sky.ZIndex) or 50))
-        local box = frame(sky, z, { Size = UDim2.fromOffset(64, 64) })
+        local box = frame(sky, z, { Size = UDim2.fromOffset(70, 70) })
         local head = frame(box, z, {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
@@ -807,9 +858,9 @@ do
         })
         round(head, UDim.new(1, 0))
         stroke(head, 2, 0.05, Color3.fromRGB(235, 200, 255))
-        local len = math.random(64, 110)
+        local len = math.random(70, 120)
         local tail = frame(box, z, {
-            Position = UDim2.new(0, 32 - len, 0, 30),
+            Position = UDim2.new(0, 35 - len, 0, 33),
             Size = UDim2.fromOffset(len, 3),
             BackgroundColor3 = Color3.fromRGB(235, 200, 255),
             BackgroundTransparency = 0,
@@ -818,7 +869,6 @@ do
         fade.Transparency = NumberSequence.new(1, 0)
         fade.Parent = tail
 
-        -- sao băng bay chéo xuống trái, đủ thời gian để băng qua hết menu
         local x = math.random(0, w)
         local y = math.random(-30, math.max(0, h - 120))
         local dx, dy = -(w + 80), (h + 80)
@@ -832,75 +882,34 @@ do
         tween:Play()
     end
 
-    -- ===== TÌM KHUNG MENU (so khớp không phân biệt hoa thường) =====
-    local HUB_WORDS = { "automation", "teleport", "visuals", "raids", "pvp", "combat", "christmas" }
-    function isHubGui(gui)
-        if not gui or HUB_SKIP_NAMES[gui.Name] or gui.Name == "aThuanGate" then return false, nil end
-        local hits, title
-        hits = 0
-        pcall(function()
-            for _, d in ipairs(gui:GetDescendants()) do
-                if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-                    local t = string.lower(d.Text or "")
-                    if t ~= "" then
-                        if string.find(t, "ajjans", 1, true) or string.find(t, "athuan", 1, true)
-                            or string.find(t, "bloxfruit", 1, true) or string.find(t, "blox fruit", 1, true) then
-                            title = title or d
-                        end
-                        for _, w in ipairs(HUB_WORDS) do
-                            if string.find(t, w, 1, true) then
-                                hits = hits + 1
-                                break
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-        return (title ~= nil or hits >= 3), title
-    end
-
-    local function findWindow()
-        local screen = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    -- ===== TÌM KHUNG MENU =====
+    local function findWindow(guiList)
+        local cam = workspace.CurrentCamera
+        local screen = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
         local best, bestGui, bestArea = nil, nil, 0
         local function consider(node, gui)
             if not node or not node.Parent then return end
             local sz = node.AbsoluteSize
-            if sz.X < 280 or sz.Y < 170 then return end
-            if sz.X > screen.X * 0.96 and sz.Y > screen.Y * 0.96 then return end
+            if sz.X < 260 or sz.Y < 150 then return end
+            if sz.X > screen.X * 0.97 and sz.Y > screen.Y * 0.97 then return end
             local area = sz.X * sz.Y
             if area > bestArea then
                 best, bestGui, bestArea = node, gui, area
             end
         end
-
-        for _, root in ipairs(getOverlayRoots()) do
-            pcall(function()
-                for _, gui in ipairs(root:GetDescendants()) do
-                    if gui:IsA("ScreenGui") then
-                        local ok, title = isHubGui(gui)
-                        if ok then
-                            hubGuiCache[gui] = true
-                            hubGuis[gui] = true
-                            if title then
-                                local node = title.Parent
-                                while node and node ~= gui do
-                                    if node:IsA("GuiObject") then consider(node, gui) end
-                                    node = node.Parent
-                                end
-                            end
-                            for _, d in ipairs(gui:GetDescendants()) do
-                                if d:IsA("GuiObject") then consider(d, gui) end
-                            end
-                        end
+        for gui in pairs(guiList) do
+            if gui.Parent then
+                pcall(function()
+                    for _, d in ipairs(gui:GetDescendants()) do
+                        if d:IsA("GuiObject") then consider(d, gui) end
                     end
-                end
-            end)
+                end)
+            end
         end
         return best, bestGui
     end
 
-    -- ===== VẼ NỀN THÊN HÀ + VIỀN =====
+    -- ===== VẼ NỀN THIÊN HÀ + VIỀN + SAO BĂNG =====
     local function decorate(win, gui)
         for _, old in ipairs(gui:GetChildren()) do
             if old.Name == "aThuanGalaxy" then old:Destroy() end
@@ -908,8 +917,6 @@ do
         local corner = win:FindFirstChildOfClass("UICorner")
         local radius = corner and corner.CornerRadius or UDim.new(0, 14)
 
-        -- ZIndex: Sibling thì tính theo node gốc của cửa sổ (con trực tiếp của ScreenGui),
-        -- Global thì phải tính theo min/max ZIndex toàn bộ cây con.
         local top = win
         pcall(function()
             while top.Parent and top.Parent ~= gui and top.Parent:IsA("GuiObject") do
@@ -931,7 +938,7 @@ do
         end
         top.ZIndex = baseZ
         win.ZIndex = math.max(tonumber(win.ZIndex) or 1, minZ)
-        local probe = frame(gui, 1, { Size = UDim2.fromOffset(100, 100) }) -- đo toạ độ
+        local probe = frame(gui, 1, { Size = UDim2.fromOffset(100, 100) })
         local back = frame(gui, math.max(0, minZ - 1))     -- sau menu
         local bz = back.ZIndex
         local front = frame(gui, maxZ + 1)                 -- trên menu (viền + sao băng)
@@ -961,7 +968,7 @@ do
         grad.Parent = space
         loop(grad, 9, { Rotation = 60 })
 
-        -- tinh vân: đám mây mờ trôi chậm
+        -- tinh vân
         local clouds = {
             { 0.18, 0.22, 220, Color3.fromRGB(230, 60, 230) },
             { 0.82, 0.30, 260, Color3.fromRGB(70, 110, 255) },
@@ -1013,29 +1020,31 @@ do
 
         -- sao băng rơi khắp menu
         local sky = frame(front, front.ZIndex + 1, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true })
-        -- rải sẵn vài vệt sao băng để mở menu là thấy ngay
-        for _ = 1, 6 do pcall(spawnStar, sky) end
+        local function seed()
+            for _ = 1, 8 do pcall(spawnStar, sky) end
+        end
+        seed()
         task.spawn(function()
             while sky.Parent do
                 if front.Visible then
                     pcall(spawnStar, sky)
                     if math.random() < 0.6 then pcall(spawnStar, sky) end
                 end
-                task.wait(math.random(25, 55) / 100)
+                task.wait(math.random(20, 45) / 100)
             end
         end)
 
         -- các lớp trang trí bám theo menu (kéo, thu nhỏ, ẩn/hiện)
         local function shown(o)
             while o and o:IsA("GuiObject") do
-                if not o.Visible or (o:IsA("CanvasGroup") and o.GroupTransparency > 0.9) then return false end
+                if not o.Visible or (o:IsA("CanvasGroup") and (o.GroupTransparency or 0) > 0.9) then return false end
                 o = o.Parent
             end
             return true
         end
         local link
         link = RunService.Heartbeat:Connect(function()
-            if not win.Parent or not front.Parent then
+            if not win.Parent or not probe.Parent then
                 link:Disconnect()
                 back:Destroy()
                 front:Destroy()
@@ -1053,18 +1062,23 @@ do
                 layer.Size = UDim2.fromOffset(size.X, size.Y)
             end
         end)
+        return back, front
     end
 
     -- làm các ô lớn trong menu trong hơn để thấy nền thiên hà
-    local glassed = {}
     local function glass(win)
+        if not win or not win.Parent then return end
+        if win:IsA("GuiObject") and (win.BackgroundTransparency or 0) < 0.9 then
+            win.BackgroundTransparency = 1
+        end
         for _, d in ipairs(win:GetDescendants()) do
-            if not glassed[d] and (d:IsA("Frame") or d:IsA("ScrollingFrame")
-                or d:IsA("ImageLabel") or d:IsA("CanvasGroup")) then
+            if d:IsA("GuiObject") and not glassed[d] then
                 local s = d.AbsoluteSize
-                if s.X >= 150 and s.Y >= 100 then
+                if s.X >= 140 and s.Y >= 80 then
                     glassed[d] = true
-                    if d.BackgroundTransparency < DO_TRONG then d.BackgroundTransparency = DO_TRONG end
+                    if (d.BackgroundTransparency or 0) < DO_TRONG then
+                        pcall(function() d.BackgroundTransparency = DO_TRONG end)
+                    end
                 end
             end
         end
@@ -1091,18 +1105,6 @@ do
 
     local function applyToggleAvatar(gui, win)
         if not gui or not gui.Parent then return end
-        local hubOk = hubGuiCache[gui] or hubGuis[gui]
-        if not hubOk then return end
-        -- GUI nào chỉ có nút nổi (không chứa khung menu lớn) -> kiểu GUI nút toggle
-        local onlyFloating = true
-        pcall(function()
-            for _, d in ipairs(gui:GetDescendants()) do
-                if d:IsA("GuiObject") then
-                    local s = d.AbsoluteSize
-                    if s.X >= 280 and s.Y >= 170 then onlyFloating = false break end
-                end
-            end
-        end)
         pcall(function()
             for _, obj in ipairs(gui:GetDescendants()) do
                 local insideWin = win and (obj == win or obj:IsDescendantOf(win))
@@ -1112,9 +1114,9 @@ do
                     if small and (obj:IsA("TextLabel") or obj:IsA("TextButton")) then
                         local t = string.gsub(obj.Text or "", "^%s+", "")
                         t = string.gsub(t, "%s+$", "")
-                        if t == "A" or t == "a" or string.lower(t) == "athuan"
-                            or string.lower(t) == "ajjans" then
-                            obj.Text = ""
+                        local lt = string.lower(t)
+                        if t == "A" or t == "a" or lt == "athuan" or lt == "ajjans" then
+                            if obj.Text ~= "" then obj.Text = "" end
                             makeAvatarImage(obj)
                         end
                     elseif small and (obj:IsA("ImageLabel") or obj:IsA("ImageButton")) then
@@ -1135,72 +1137,166 @@ do
         end)
     end
 
-    task.spawn(function()
-        while not keyPassed do task.wait(0.1) end
-        local before = listScreenGuis() -- GUI có sẵn của game, ghi lại trước khi menu hiện
-        local started = os.time()
-        local window, warned
-        local paintTicks = 0
-        while true do
-            local age = os.time() - started
-            if age <= 60 then
-                for gui in pairs(listScreenGuis()) do
-                    if not before[gui] then hubGuis[gui] = true end
+    -- ===== QUÉT NÚT LOGO "A" Ở MỌI ScreenGui (kể cả GUI tách riêng của hub) =====
+    local function isHubOwn(gui)
+        if not gui then return false end
+        if hubGuis[gui] then return true end
+        local nm = string.lower(gui.Name or "")
+        return string.find(nm, "ajjans", 1, true) ~= nil or string.find(nm, "athuan", 1, true) ~= nil
+            or string.find(nm, "hub", 1, true) ~= nil
+    end
+
+    local function avatarButtons(win)
+        local seen = {}
+        for gui in pairs(hubGuis) do seen[gui] = true end
+        for _, root in ipairs(rootsList()) do
+            pcall(function()
+                for _, sg in ipairs(root:GetChildren()) do
+                    if sg:IsA("ScreenGui") and not HUB_SKIP_NAMES[sg.Name] and sg.Name ~= "aThuanGate" then
+                        seen[sg] = true
+                    end
                 end
-            end
-            if age >= 3 and (not window or not window.Parent) then
-                window = nil
-                local ok, err = pcall(function()
-                    local win, gui = findWindow()
-                    if win then
-                        decorate(win, gui)
-                        win.BackgroundTransparency = 1
-                        hubGuis[gui] = true
-                        window = win
+            end)
+        end
+        for sg in pairs(seen) do
+            local own = isHubOwn(sg)
+            if sg.Parent then
+                pcall(function()
+                    for _, obj in ipairs(sg:GetDescendants()) do
+                        if obj.Visible then
+                            local insideWin = win and (obj == win or obj:IsDescendantOf(win))
+                            if not insideWin then
+                                local sz = obj.AbsoluteSize
+                                local small = sz.X >= 16 and sz.Y >= 16 and sz.X <= 90 and sz.Y <= 90
+                                local nm = string.lower(obj.Name or "")
+                                local skip = string.find(nm, "lock", 1, true) or string.find(nm, "close", 1, true)
+                                    or string.find(nm, "minim", 1, true) or string.find(nm, "hide", 1, true)
+                                if small and not skip then
+                                    if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                                        local t = string.gsub(obj.Text or "", "^%s+", "")
+                                        t = string.gsub(t, "%s+$", "")
+                                        local lt = string.lower(t)
+                                        if lt == "a" or lt == "athuan" or lt == "ajjans" then
+                                            if obj.Text ~= "" then obj.Text = "" end
+                                            makeAvatarImage(obj)
+                                        end
+                                    elseif own and (obj:IsA("ImageLabel") or obj:IsA("ImageButton")) and not skip then
+                                        if string.find(nm, "logo", 1, true) or string.find(nm, "icon", 1, true)
+                                            or string.find(nm, "avatar", 1, true) or string.find(nm, "toggle", 1, true) then
+                                            if tostring(obj.Image) ~= avatarAssetId and tostring(obj.Image) ~= "" then
+                                                obj.Image = avatarAssetId
+                                                obj.ImageTransparency = 0
+                                                obj.ImageColor3 = Color3.new(1, 1, 1)
+                                                pcall(function() obj.ScaleType = Enum.ScaleType.Crop end)
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
                     end
                 end)
-                if not ok and not warned then
-                    warned = true
-                    warn("[aThuan] Lỗi trang trí menu: " .. tostring(err))
+            end
+        end
+    end
+
+    -- ===== VÒNG LẶP CHÍNH =====
+    task.spawn(function()
+        dbg("theme engine started")
+        local window, windowGui
+        local tick = 0
+        local lastScan = 0
+        local lastFind = 0
+        local lastAvatar = 0
+        local lastGlass = 0
+        local lastPaint = 0
+        local lastErr = nil
+        local announced = false
+
+        local clock = os.clock
+        while true do
+          local okLoop, errLoop = pcall(function()
+            local now = clock()
+            tick = tick + 1
+
+            -- 1) quét ScreenGui mỗi 1s
+            if tick == 1 or now >= lastScan then
+                lastScan = now + 1
+                for gui in pairs(hubGuis) do
+                    if not gui.Parent then hubGuis[gui] = nil end
+                end
+                local guis = collectGuis()
+                for gui in pairs(guis) do
+                    if not checkedAt[gui] or now - checkedAt[gui] >= 5 then
+                        checkedAt[gui] = now
+                        local okHub = isHubGui(gui)
+                        if okHub then
+                            hubGuis[gui] = true
+                            if not announced then
+                                announced = true
+                                dbg("hub GUI found: " .. tostring(gui.Name))
+                            end
+                        end
+                    end
                 end
             end
+
+            -- 2) đổi màu đỏ -> tím cho toàn bộ hub GUI
+            if tick <= 2 or now >= lastPaint then
+                lastPaint = now + 0.25
+                for gui in pairs(hubGuis) do
+                    if gui.Parent then pcall(paintTree, gui) end
+                end
+            end
+
+            -- 3) tìm khung menu (mỗi 0.5s nếu chưa có)
+            if (not window or not window.Parent) and now >= lastFind then
+                lastFind = now + 0.5
+                local ok, err = pcall(function()
+                    local w, g = findWindow(hubGuis)
+                    if w then
+                        window, windowGui = w, g
+                        dbg("window found: " .. tostring(w.Name))
+                    end
+                end)
+                if not ok then dbg("findWindow err: " .. tostring(err)) end
+            end
+
+            -- 4) trang trí + giữ nền trong suốt
             if window and window.Parent then
-                pcall(glass, window)
-                local g = window:FindFirstAncestorOfClass("ScreenGui")
+                local g = window:FindFirstAncestorOfClass("ScreenGui") or windowGui
                 if g then
-                    -- nếu hub vẽ lại cửa sổ làm mất lớp thiên hà thì trang trí lại
                     local hasLayer = false
                     for _, c in ipairs(g:GetChildren()) do
                         if c.Name == "aThuanGalaxy" then hasLayer = true break end
                     end
                     if not hasLayer then
-                        pcall(decorate, window, g)
+                        local okd, errd = pcall(decorate, window, g)
+                        if not okd then dbg("decorate err: " .. tostring(errd)) end
+                    end
+                    if now >= lastGlass then
+                        lastGlass = now + 0.5
+                        pcall(glass, window)
+                    end
+                    if now >= lastAvatar then
+                        lastAvatar = now + 1
+                        for gui in pairs(hubGuis) do
+                            pcall(applyToggleAvatar, gui, window)
+                        end
+                        pcall(avatarButtons, window)
                     end
                 end
             end
-            -- gom thêm GUI hub tìm theo tiêu đề (GUI tạo sau mốc 60s vẫn bắt được)
-            if age % 3 == 0 then
-                for gui in pairs(titleHubGuis()) do
-                    hubGuis[gui] = true
-                    hubGuiCache[gui] = true
-                end
-            end
-            local targets = {}
-            for gui in pairs(hubGuis) do
-                if gui.Parent then targets[gui] = true end
-            end
-            for gui in pairs(hubGuiCache) do
-                if gui.Parent then targets[gui] = true end
-            end
-            -- đổi màu đỏ -> tím galaxy, chạy lại liên tục để bắt cả phần UI vẽ động
-            paintTicks = paintTicks + 1
-            for gui in pairs(targets) do
-                pcall(paintTree, gui)
-                if paintTicks % 8 == 0 then
-                    pcall(applyToggleAvatar, gui, window)
-                end
-            end
-            task.wait(0.15)
+
+          end)
+          if not okLoop then
+              local msg = tostring(errLoop)
+              if msg ~= lastErr then
+                  lastErr = msg
+                  dbg("loop err: " .. msg)
+              end
+          end
+            task.wait(0.12)
         end
     end)
 end
