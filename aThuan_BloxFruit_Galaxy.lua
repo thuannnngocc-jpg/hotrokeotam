@@ -106,39 +106,8 @@ local function validateKey(rawKey)
 end
 
 -- ============ AVATAR ASSET (dùng chung cho gate + overlay) ============
-local avatarAssetId = nil
-local function b64decode(data)
-    local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    data = data:gsub("[^" .. b64chars .. "=", "")
-    local result = {}
-    local buffer = 0
-    local bits = 0
-    for i = 1, #data do
-        local c = data:sub(i, i)
-        if c == "=" then break end
-        local pos = string.find(b64chars, c, 1, true) - 1
-        buffer = buffer * 64 + pos
-        bits = bits + 6
-        if bits >= 8 then
-            bits = bits - 8
-            local byte = math.floor(buffer / (2 ^ bits))
-            buffer = buffer % (2 ^ bits)
-            table.insert(result, string.char(byte))
-        end
-    end
-    return table.concat(result)
-end
-
-pcall(function()
-    if writefile and getcustomasset then
-        local pngBytes = b64decode(AVATAR_B64)
-        writefile("aThuanAvatar.png", pngBytes)
-        avatarAssetId = getcustomasset("aThuanAvatar.png")
-    end
-end)
-if not avatarAssetId then
-    avatarAssetId = "rbxassetid://18782762381"
-end
+-- Ảnh aThuan_BloxFruit_avatar đã tải lên Roblox Creator Dashboard
+local avatarAssetId = "rbxassetid://94936326411749"
 
 -- ============ OVERLAY: ĐÈ "TEDDY HUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
 -- Chạy nền vĩnh viễn, tự quét mọi UI trong executor, đè chữ + avatar của script gốc
@@ -341,7 +310,7 @@ task.spawn(function()
     task.wait(3)
     if not avatarFailed and Avatar.IsLoaded == false then
         avatarFailed = true
-        Avatar.Image = "rbxassetid://18782762381"
+        Avatar.Image = avatarAssetId
     end
 end)
 
