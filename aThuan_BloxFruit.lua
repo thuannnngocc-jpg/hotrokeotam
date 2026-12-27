@@ -19,18 +19,18 @@ local CONFIG = {
     KeyApi = "https://athuangate-t3k9.web.zaka.live/api/collections/hub_keys/records",
     Source = "https://raw.githubusercontent.com/kazzzmo/Bloxfruitsnokey/refs/heads/main/teddyhubNew.lua",
     GateTitle = "aThuan BloxFruit",
-    AccentColor = Color3.fromRGB(34, 170, 220),
+    AccentColor = Color3.fromRGB(176, 72, 255),
     GetKeyUrl = "https://fnote.net/notes/Anr60P",
     DiscordUrl = "https://discord.gg/D4BPqVbrnm",
 }
 
 -- ============ THEME: ĐỔI MÀU TOÀN BỘ MENU (gate + menu script gốc) ============
--- Sửa màu dưới đây là toàn bộ UI đổi theo. Mặc định: XANH DƯƠNG NGỌC (theo avatar aThuan)
+-- Sửa màu dưới đây là toàn bộ UI đổi theo. Tông tím galaxy phát sáng
 local THEME = {
-    Accent  = Color3.fromRGB(34, 170, 220),  -- màu nhấn chính: xanh dương avatar
-    Accent2 = Color3.fromRGB(91, 214, 198),  -- màu nhấn phụ: teal nền avatar
-    Bg      = Color3.fromRGB(10, 22, 38),    -- nền bảng menu (navy tối)
-    Text    = Color3.fromRGB(210, 245, 255), -- màu chữ chính
+    Accent  = Color3.fromRGB(174, 72, 255),  -- tím galaxy phát sáng
+    Accent2 = Color3.fromRGB(255, 75, 220),  -- hồng tím nebula
+    Bg      = Color3.fromRGB(18, 8, 38),     -- nền tím vũ trụ tối
+    Text    = Color3.fromRGB(245, 228, 255), -- chữ trắng tím
 }
 
 
@@ -277,21 +277,21 @@ UICorner.Parent = Frame
 -- Outer glow tím tạo chiều sâu cho khung kính thiên hà
 local OuterGlow = Instance.new("UIStroke")
 OuterGlow.Color = THEME.Accent
-OuterGlow.Thickness = 6
-OuterGlow.Transparency = 0.78
+OuterGlow.Thickness = 8
+OuterGlow.Transparency = 0.62
 OuterGlow.Parent = Frame
 
 local UIStroke = Instance.new("UIStroke")
 UIStroke.Color = THEME.Accent2
-UIStroke.Thickness = 2.5
-UIStroke.Transparency = 0.08
+UIStroke.Thickness = 2.8
+UIStroke.Transparency = 0.03
 UIStroke.Parent = Frame
 
 local UIGradient = Instance.new("UIGradient")
 UIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 18, 34)),
-    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(22, 78, 122)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 14, 28)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 5, 35)),
+    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(83, 24, 135)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 7, 48)),
 })
 UIGradient.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.1),
@@ -327,7 +327,7 @@ do
         headCorner.CornerRadius = UDim.new(1, 0)
         headCorner.Parent = head
         local headGlow = Instance.new("UIStroke")
-        headGlow.Color = Color3.fromRGB(220, 245, 255)
+        headGlow.Color = Color3.fromRGB(230, 190, 255)
         headGlow.Thickness = 1.5
         headGlow.Transparency = 0.2
         headGlow.Parent = head
@@ -338,7 +338,7 @@ do
         tail.Name = "ShootingStar"
         tail.Size = UDim2.new(0, tailLen, 0, 2)
         tail.Position = UDim2.new(0, 24 - tailLen, 0, 23)
-        tail.BackgroundColor3 = Color3.fromRGB(220, 245, 255)
+        tail.BackgroundColor3 = Color3.fromRGB(230, 190, 255)
         tail.BorderSizePixel = 0
         tail.ZIndex = 0
         tail.Parent = container
@@ -409,7 +409,7 @@ end)
 local AvatarStar = Instance.new("Frame")
 AvatarStar.Size = UDim2.new(0, 58, 0, 58)
 AvatarStar.Position = UDim2.new(0.5, -29, 0.5, -29)
-AvatarStar.BackgroundColor3 = Color3.fromRGB(30, 140, 220)
+AvatarStar.BackgroundColor3 = Color3.fromRGB(135, 45, 220)
 AvatarStar.BackgroundTransparency = 0.1
 AvatarStar.BorderSizePixel = 0
 AvatarStar.Visible = false
@@ -418,7 +418,7 @@ local AvatarStarCorner = Instance.new("UICorner")
 AvatarStarCorner.CornerRadius = UDim.new(1, 0)
 AvatarStarCorner.Parent = AvatarStar
 local AvatarStarStroke = Instance.new("UIStroke")
-AvatarStarStroke.Color = Color3.fromRGB(255, 215, 0)
+AvatarStarStroke.Color = Color3.fromRGB(255, 105, 235)
 AvatarStarStroke.Thickness = 2
 AvatarStarStroke.Parent = AvatarStar
 local AvatarStarText = Instance.new("TextLabel")
@@ -469,7 +469,7 @@ Subtitle.Size = UDim2.new(1, 0, 0, 22)
 Subtitle.Position = UDim2.new(0, 0, 0, 128)
 Subtitle.BackgroundTransparency = 1
 Subtitle.Text = "✦ Nhập key để vào aThuan BloxFruit ✦"
-Subtitle.TextColor3 = Color3.fromRGB(140, 205, 235)
+Subtitle.TextColor3 = Color3.fromRGB(220, 170, 255)
 Subtitle.Font = Enum.Font.Gotham
 Subtitle.TextSize = 14
 Subtitle.Parent = Frame
@@ -477,11 +477,11 @@ Subtitle.Parent = Frame
 local KeyBox = Instance.new("TextBox")
 KeyBox.Size = UDim2.new(1, -60, 0, 42)
 KeyBox.Position = UDim2.new(0, 30, 0, 160)
-KeyBox.BackgroundColor3 = Color3.fromRGB(8, 16, 30)
+KeyBox.BackgroundColor3 = Color3.fromRGB(23, 10, 45)
 KeyBox.Text = ""
 KeyBox.PlaceholderText = "Nhập key của bạn..."
 KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-KeyBox.PlaceholderColor3 = Color3.fromRGB(90, 160, 200)
+KeyBox.PlaceholderColor3 = Color3.fromRGB(190, 135, 235)
 KeyBox.Font = Enum.Font.Gotham
 KeyBox.TextSize = 15
 KeyBox.Parent = Frame
@@ -507,8 +507,8 @@ CheckBtn.Parent = Frame
 
 local CheckGradient = Instance.new("UIGradient")
 CheckGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 190, 235)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 110, 200)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 75, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(105, 35, 220)),
 })
 CheckGradient.Parent = CheckBtn
 
@@ -536,7 +536,7 @@ BottomRow.Parent = Frame
 local function makeMiniBtn(text, accent)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(0.485, 0, 1, 0)
-    btn.BackgroundColor3 = Color3.fromRGB(14, 30, 50)
+    btn.BackgroundColor3 = Color3.fromRGB(30, 13, 55)
     btn.Text = text
     btn.TextColor3 = accent
     btn.Font = Enum.Font.GothamBold
@@ -551,7 +551,7 @@ local function makeMiniBtn(text, accent)
     s.Transparency = 0.4
     s.Parent = btn
     btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(25, 55, 85)}):Play()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(75, 30, 110)}):Play()
     end)
     btn.MouseLeave:Connect(function()
         TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(30, 18, 55)}):Play()
@@ -842,7 +842,7 @@ do
         hc.CornerRadius = UDim.new(1, 0)
         hc.Parent = head
         local hg = Instance.new("UIStroke")
-        hg.Color = Color3.fromRGB(220, 245, 255)
+        hg.Color = Color3.fromRGB(230, 190, 255)
         hg.Thickness = 1.5
         hg.Transparency = 0.2
         hg.Parent = head
@@ -852,7 +852,7 @@ do
         tail.Name = "ShootingStar"
         tail.Size = UDim2.new(0, tailLen, 0, 2)
         tail.Position = UDim2.new(0, 24 - tailLen, 0, 23)
-        tail.BackgroundColor3 = Color3.fromRGB(220, 245, 255)
+        tail.BackgroundColor3 = Color3.fromRGB(230, 190, 255)
         tail.BorderSizePixel = 0
         tail.ZIndex = 0
         tail.Parent = container
