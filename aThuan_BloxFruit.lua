@@ -1,6 +1,6 @@
 --[[
     aThuan BloxFruit - Key Gate v13 (TÍCH HỢP KEY SYSTEM v19 + OVERLAY)
-    - Nền galaxy thiên hà sao rơi (particle)
+    - Giao diện bảng key tím bo góc, không phủ nền galaxy bên ngoài
     - Nhập key -> check qua server athuangate-t3k9.web.zaka.live (hub_keys)
     - Key hợp lệ (active, chưa hết hạn) -> mới load script gốc (nokey)
     - TỰ ĐỘNG ĐÈ "Teddy Hub" -> "aThuan BloxFruit" + avatar
@@ -24,8 +24,14 @@ local CONFIG = {
     DiscordUrl = "https://discord.gg/D4BPqVbrnm",
 }
 
--- Avatar aThuan (base64 PNG 64x64) - thay cho avatar Teddy
-local AVATAR_B64 = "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"
+-- ============ THEME: ĐỔI MÀU TOÀN BỘ MENU (gate + menu script gốc) ============
+-- Sửa 3 màu dưới đây là toàn bộ UI đổi theo. Mặc định: XANH DƯƠNG NGỌC (cyan)
+local THEME = {
+    Accent = Color3.fromRGB(0, 170, 255),   -- màu nhấn: viền, nút, gạch đầu dòng, tab
+    Bg     = Color3.fromRGB(8, 14, 24),     -- nền bảng menu (tối, cùng tông accent)
+    Text   = Color3.fromRGB(220, 240, 255), -- màu chữ chính
+}
+
 
 local function notify(text, duration)
     pcall(function()
@@ -106,39 +112,8 @@ local function validateKey(rawKey)
 end
 
 -- ============ AVATAR ASSET (dùng chung cho gate + overlay) ============
-local avatarAssetId = nil
-local function b64decode(data)
-    local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    data = data:gsub("[^" .. b64chars .. "=", "")
-    local result = {}
-    local buffer = 0
-    local bits = 0
-    for i = 1, #data do
-        local c = data:sub(i, i)
-        if c == "=" then break end
-        local pos = string.find(b64chars, c, 1, true) - 1
-        buffer = buffer * 64 + pos
-        bits = bits + 6
-        if bits >= 8 then
-            bits = bits - 8
-            local byte = math.floor(buffer / (2 ^ bits))
-            buffer = buffer % (2 ^ bits)
-            table.insert(result, string.char(byte))
-        end
-    end
-    return table.concat(result)
-end
-
-pcall(function()
-    if writefile and getcustomasset then
-        local pngBytes = b64decode(AVATAR_B64)
-        writefile("aThuanAvatar.png", pngBytes)
-        avatarAssetId = getcustomasset("aThuanAvatar.png")
-    end
-end)
-if not avatarAssetId then
-    avatarAssetId = "rbxassetid://18782762381"
-end
+-- Ảnh aThuan_BloxFruit_avatar đã tải lên Roblox Creator Dashboard
+local avatarAssetId = "rbxthumb://type=Asset&id=94936326411749&w=420&h=420"
 
 -- ============ OVERLAY: ĐÈ "TEDDY HUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
 -- Chạy nền vĩnh viễn, tự quét mọi UI trong executor, đè chữ + avatar của script gốc
@@ -164,12 +139,14 @@ local function applyOverlay(root)
                 local n = string.lower(obj.Name or "")
                 if string.find(n, "teddy") or string.find(n, "logo") or string.find(n, "avatar") or string.find(n, "icon") then
                     obj.Image = avatarAssetId
+                    obj.ImageTransparency = 0
                 end
                 -- Đè luôn mọi avatar roblox (rbxthumb) của script gốc
                 pcall(function()
                     local img = tostring(obj.Image or "")
                     if string.find(img, "rbxthumb", 1, true) or string.find(img, "rbxassetid://18782762381", 1, true) then
                         obj.Image = avatarAssetId
+                    obj.ImageTransparency = 0
                     end
                 end)
             end
@@ -264,185 +241,56 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() ScreenGui.Parent = PlayerGui end)
 
--- ===== Nền tối kiểu vũ trụ + nebula nhiều màu =====
-local BG = Instance.new("Frame")
-BG.Size = UDim2.new(1, 0, 1, 0)
-BG.BackgroundColor3 = Color3.fromRGB(5, 0, 15)
-BG.BorderSizePixel = 0
-BG.Parent = ScreenGui
-
-local BgGradient = Instance.new("UIGradient")
-BgGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 0, 25)),
-    ColorSequenceKeypoint.new(0.35, Color3.fromRGB(30, 5, 70)),
-    ColorSequenceKeypoint.new(0.7, Color3.fromRGB(15, 0, 40)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(3, 0, 12)),
-})
-BgGradient.Rotation = 115
-BgGradient.Parent = BG
-
--- Nebula tím/hồng/xanh mờ tạo chiều sâu galaxy
-local function makeNebula(size, pos, color, transparency)
-    local n = Instance.new("Frame")
-    n.Size = UDim2.new(0, size, 0, size)
-    n.Position = pos
-    n.BackgroundColor3 = color
-    n.BackgroundTransparency = transparency
-    n.BorderSizePixel = 0
-    n.Parent = BG
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(1, 0)
-    c.Parent = n
-    local g = Instance.new("UIGradient")
-    g.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0.2),
-        NumberSequenceKeypoint.new(0.5, 0.6),
-        NumberSequenceKeypoint.new(1, 1),
-    })
-    g.Parent = n
-    return n
-end
-
-local nebula1 = makeNebula(500, UDim2.new(0.1, 0, 0.05, 0), Color3.fromRGB(120, 30, 200), 0.93)
-local nebula2 = makeNebula(450, UDim2.new(0.65, 0, 0.55, 0), Color3.fromRGB(200, 50, 150), 0.95)
-local nebula3 = makeNebula(380, UDim2.new(0.55, 0, 0.02, 0), Color3.fromRGB(40, 90, 220), 0.94)
-
--- ===== HIỆU ỨNG GALAXY: NGÔI SAO RƠI (particle) =====
-local starFolder = Instance.new("Frame")
-starFolder.Size = UDim2.new(1, 0, 1, 0)
-starFolder.BackgroundTransparency = 1
-starFolder.Parent = BG
-
-local stars = {}
-local STAR_COUNT = 110
-
-math.randomseed(os.time())
-
-local STAR_COLORS = {
-    Color3.fromRGB(255, 255, 255),
-    Color3.fromRGB(190, 160, 255),
-    Color3.fromRGB(140, 190, 255),
-    Color3.fromRGB(255, 210, 150),
-    Color3.fromRGB(255, 160, 220),
-}
-
-for i = 1, STAR_COUNT do
-    local star = Instance.new("Frame")
-    local size = math.random(1, 3)
-    star.Size = UDim2.new(0, size, 0, size)
-    star.Position = UDim2.new(math.random(), 0, math.random(), 0)
-    star.BackgroundColor3 = STAR_COLORS[math.random(1, #STAR_COLORS)]
-    star.BackgroundTransparency = math.random(10, 70) / 100
-    star.BorderSizePixel = 0
-    star.Parent = starFolder
-
-    local glow = Instance.new("UIStroke")
-    glow.Color = star.BackgroundColor3
-    glow.Thickness = 0.5
-    glow.Transparency = 0.5
-    glow.Parent = star
-
-    table.insert(stars, {
-        obj = star,
-        speed = math.random(15, 75) / 100,
-        drift = (math.random() - 0.5) * 0.0005,
-        twinklePhase = math.random() * math.pi * 2,
-        twinkleSpeed = math.random(2, 6),
-    })
-end
-
--- Vòng lặp animation: sao rơi nhẹ + trôi ngang + nhấp nháy
-local elapsed = 0
-local conn = RunService.RenderStepped:Connect(function(dt)
-    elapsed = elapsed + dt
-    for _, s in ipairs(stars) do
-        local pos = s.obj.Position
-        local newY = pos.Y.Scale + s.speed * dt
-        local newX = pos.X.Scale + s.drift
-        if newY > 1.02 then
-            newY = -0.02
-            newX = math.random()
-        end
-        if newX > 1.02 then newX = -0.02 end
-        if newX < -0.02 then newX = 1.02 end
-        s.obj.Position = UDim2.new(newX, 0, newY, 0)
-        -- Twinkle: nhấp nháy nhẹ như sao thật
-        local tw = 0.5 + 0.5 * math.sin(elapsed * s.twinkleSpeed + s.twinklePhase)
-        s.obj.BackgroundTransparency = 0.15 + 0.55 * tw
-    end
-end)
-
--- Thiên hà xoay (3 dải sáng mờ xoay chậm)
-local galaxy1 = Instance.new("Frame")
-galaxy1.Size = UDim2.new(0, 600, 0, 600)
-galaxy1.Position = UDim2.new(0.5, -300, 0.5, -300)
-galaxy1.BackgroundColor3 = Color3.fromRGB(80, 20, 160)
-galaxy1.BackgroundTransparency = 0.92
-galaxy1.BorderSizePixel = 0
-galaxy1.Parent = BG
-local gc1 = Instance.new("UICorner")
-gc1.CornerRadius = UDim.new(1, 0)
-gc1.Parent = galaxy1
-
-local galaxy2 = Instance.new("Frame")
-galaxy2.Size = UDim2.new(0, 400, 0, 400)
-galaxy2.Position = UDim2.new(0.5, -200, 0.5, -200)
-galaxy2.BackgroundColor3 = Color3.fromRGB(40, 80, 200)
-galaxy2.BackgroundTransparency = 0.94
-galaxy2.BorderSizePixel = 0
-galaxy2.Parent = BG
-local gc2 = Instance.new("UICorner")
-gc2.CornerRadius = UDim.new(1, 0)
-gc2.Parent = galaxy2
-
-local galaxy3 = Instance.new("Frame")
-galaxy3.Size = UDim2.new(0, 300, 0, 300)
-galaxy3.Position = UDim2.new(0.5, -150, 0.5, -150)
-galaxy3.BackgroundColor3 = Color3.fromRGB(220, 60, 160)
-galaxy3.BackgroundTransparency = 0.95
-galaxy3.BorderSizePixel = 0
-galaxy3.Parent = BG
-local gc3 = Instance.new("UICorner")
-gc3.CornerRadius = UDim.new(1, 0)
-gc3.Parent = galaxy3
-
-task.spawn(function()
-    while galaxy1.Parent do
-        TweenService:Create(galaxy1, TweenInfo.new(20, Enum.EasingStyle.Linear), {
-            Rotation = 360
-        }):Play()
-        TweenService:Create(galaxy2, TweenInfo.new(30, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
-            Rotation = -360
-        }):Play()
-        TweenService:Create(galaxy3, TweenInfo.new(25, Enum.EasingStyle.Linear), {
-            Rotation = 360
-        }):Play()
-        task.wait(20)
-    end
-end)
+-- Đã bỏ toàn bộ nền galaxy, nebula và hiệu ứng sao bên ngoài bảng.
+-- Chỉ giữ ScreenGui trong suốt để nền game phía sau vẫn nhìn thấy.
+local conn = nil
 
 -- ===== FRAME CHÍNH =====
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 400, 0, 340)
-Frame.Position = UDim2.new(0.5, -200, 0.5, -170)
-Frame.BackgroundColor3 = Color3.fromRGB(15, 10, 30)
+Frame.Size = UDim2.new(0, 420, 0, 360)
+Frame.Position = UDim2.new(0.5, -210, 0.5, -180)
+Frame.BackgroundColor3 = Color3.fromRGB(12, 7, 28)
 Frame.BorderSizePixel = 0
 Frame.Parent = ScreenGui
 
+-- Tự co giãn nhẹ trên màn hình điện thoại nhỏ
+local PanelScale = Instance.new("UIScale")
+PanelScale.Scale = 1
+PanelScale.Parent = Frame
+local function updatePanelScale()
+    local camera = workspace.CurrentCamera
+    if camera then
+        local viewport = camera.ViewportSize
+        PanelScale.Scale = math.clamp(math.min(viewport.X / 460, viewport.Y / 400), 0.78, 1)
+    end
+end
+updatePanelScale()
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updatePanelScale)
+end
+
 local UICorner = Instance.new("UICorner")
-UICorner.CornerRadius = UDim.new(0, 16)
+UICorner.CornerRadius = UDim.new(0, 26)
 UICorner.Parent = Frame
 
+-- Outer glow tím tạo chiều sâu cho khung kính thiên hà
+local OuterGlow = Instance.new("UIStroke")
+OuterGlow.Color = Color3.fromRGB(125, 75, 255)
+OuterGlow.Thickness = 6
+OuterGlow.Transparency = 0.78
+OuterGlow.Parent = Frame
+
 local UIStroke = Instance.new("UIStroke")
-UIStroke.Color = CONFIG.AccentColor
-UIStroke.Thickness = 2
+UIStroke.Color = Color3.fromRGB(190, 135, 255)
+UIStroke.Thickness = 2.5
+UIStroke.Transparency = 0.08
 UIStroke.Parent = Frame
 
 local UIGradient = Instance.new("UIGradient")
 UIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 10, 80)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(75, 0, 130)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 0, 50)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 10, 52)),
+    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(65, 22, 112)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 8, 42)),
 })
 UIGradient.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.1),
@@ -460,6 +308,8 @@ AvatarFrame.Parent = Frame
 local Avatar = Instance.new("ImageLabel")
 Avatar.Size = UDim2.new(1, 0, 1, 0)
 Avatar.BackgroundTransparency = 1
+Avatar.ImageTransparency = 0
+Avatar.ScaleType = Enum.ScaleType.Fit
 Avatar.Image = avatarAssetId
 Avatar.Parent = AvatarFrame
 
@@ -470,7 +320,7 @@ task.spawn(function()
     task.wait(3)
     if not avatarFailed and Avatar.IsLoaded == false then
         avatarFailed = true
-        Avatar.Image = "rbxassetid://18782762381"
+        Avatar.Image = avatarAssetId
     end
 end)
 
@@ -546,9 +396,9 @@ Subtitle.Parent = Frame
 local KeyBox = Instance.new("TextBox")
 KeyBox.Size = UDim2.new(1, -60, 0, 42)
 KeyBox.Position = UDim2.new(0, 30, 0, 160)
-KeyBox.BackgroundColor3 = Color3.fromRGB(25, 15, 45)
+KeyBox.BackgroundColor3 = Color3.fromRGB(19, 11, 39)
 KeyBox.Text = ""
-KeyBox.PlaceholderText = "Dán key vào đây (VD: Boiz-TW9Y3-TYU25-HNJSY)"
+KeyBox.PlaceholderText = "Nhập key của bạn..."
 KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 KeyBox.PlaceholderColor3 = Color3.fromRGB(120, 100, 160)
 KeyBox.Font = Enum.Font.Gotham
@@ -556,19 +406,19 @@ KeyBox.TextSize = 15
 KeyBox.Parent = Frame
 
 local UICorner2 = Instance.new("UICorner")
-UICorner2.CornerRadius = UDim.new(0, 10)
+UICorner2.CornerRadius = UDim.new(0, 15)
 UICorner2.Parent = KeyBox
 
 local UIStroke2 = Instance.new("UIStroke")
-UIStroke2.Color = Color3.fromRGB(100, 60, 180)
+UIStroke2.Color = Color3.fromRGB(160, 110, 245)
 UIStroke2.Thickness = 1.5
 UIStroke2.Parent = KeyBox
 
 local CheckBtn = Instance.new("TextButton")
-CheckBtn.Size = UDim2.new(1, -60, 0, 42)
+CheckBtn.Size = UDim2.new(0.5, -35, 0, 42)
 CheckBtn.Position = UDim2.new(0, 30, 0, 212)
 CheckBtn.BackgroundColor3 = CONFIG.AccentColor
-CheckBtn.Text = "VÀO SCRIPT"
+CheckBtn.Text = "KIỂM TRA KEY"
 CheckBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 CheckBtn.Font = Enum.Font.GothamBold
 CheckBtn.TextSize = 16
@@ -582,7 +432,7 @@ CheckGradient.Color = ColorSequence.new({
 CheckGradient.Parent = CheckBtn
 
 local UICorner3 = Instance.new("UICorner")
-UICorner3.CornerRadius = UDim.new(0, 10)
+UICorner3.CornerRadius = UDim.new(0, 15)
 UICorner3.Parent = CheckBtn
 
 local Status = Instance.new("TextLabel")
@@ -612,7 +462,7 @@ local function makeMiniBtn(text, accent)
     btn.TextSize = 13
     btn.Parent = BottomRow
     local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 8)
+    c.CornerRadius = UDim.new(0, 13)
     c.Parent = btn
     local s = Instance.new("UIStroke")
     s.Color = accent
@@ -628,9 +478,12 @@ local function makeMiniBtn(text, accent)
     return btn
 end
 
-local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", Color3.fromRGB(255, 215, 0))
-local DiscordBtn = makeMiniBtn("💬 DISCORD", Color3.fromRGB(120, 170, 255))
-DiscordBtn.Position = UDim2.new(0.515, 0, 0, 0)
+local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", Color3.fromRGB(225, 170, 255))
+GetKeyBtn.Parent = Frame
+GetKeyBtn.Size = UDim2.new(0.5, -35, 0, 42)
+GetKeyBtn.Position = UDim2.new(0.5, 5, 0, 212)
+local DiscordBtn = makeMiniBtn("💬 DISCORD", Color3.fromRGB(190, 150, 255))
+DiscordBtn.Size = UDim2.new(1, 0, 1, 0)
 
 local function copyText(txt)
     local ok = pcall(function()
@@ -664,10 +517,10 @@ end)
 
 -- Hiệu ứng hover cho nút
 CheckBtn.MouseEnter:Connect(function()
-    TweenService:Create(CheckBtn, TweenInfo.new(0.15), {Size = UDim2.new(1, -55, 0, 45)}):Play()
+    TweenService:Create(CheckBtn, TweenInfo.new(0.15), {Size = UDim2.new(0.5, -32, 0, 45)}):Play()
 end)
 CheckBtn.MouseLeave:Connect(function()
-    TweenService:Create(CheckBtn, TweenInfo.new(0.15), {Size = UDim2.new(1, -60, 0, 42)}):Play()
+    TweenService:Create(CheckBtn, TweenInfo.new(0.15), {Size = UDim2.new(0.5, -35, 0, 42)}):Play()
 end)
 
 -- Hiệu ứng rung frame khi key sai
@@ -708,7 +561,7 @@ local function loadMainScript()
 end
 
 -- Nút check key: gọi API v19, đúng mới cho vào script chính
-CheckBtn.MouseButton1Click:Connect(function()
+local function onCheck()
     if checking then return end
     local key = normKey(KeyBox.Text)
     if key == "" then
@@ -734,7 +587,7 @@ CheckBtn.MouseButton1Click:Connect(function()
             -- key sai / hết hạn / bị vô hiệu
             Status.Text = "❌ " .. tostring(msg)
             Status.TextColor3 = Color3.fromRGB(255, 90, 90)
-            CheckBtn.Text = "VÀO SCRIPT"
+            CheckBtn.Text = "KIỂM TRA KEY"
             checking = false
             shakeFrame()
             notify(tostring(msg), 4)
@@ -742,19 +595,111 @@ CheckBtn.MouseButton1Click:Connect(function()
             -- lỗi mạng/server: cho phép thử lại, KHÔNG kẹt màn hình key
             Status.Text = "⚠ " .. tostring(msg) .. " - thử lại"
             Status.TextColor3 = Color3.fromRGB(255, 180, 80)
-            CheckBtn.Text = "VÀO SCRIPT"
+            CheckBtn.Text = "KIỂM TRA KEY"
             checking = false
             notify(tostring(msg), 4)
         end
     end)
-end)
+end
+CheckBtn.MouseButton1Click:Connect(onCheck)
 
 -- Enter để check nhanh
 if conn then conn:Disconnect() end
 conn = KeyBox.FocusLost:Connect(function(enterPressed)
     if enterPressed then
-        CheckBtn:Activate()
+        onCheck()
     end
 end)
 
 notify("aThuan BloxFruit đã sẵn sàng! Nhập key để vào script", 5)
+
+-- ============ APPLY THEME LÊN BẢNG KEY GATE ============
+do
+    Frame.BackgroundColor3 = THEME.Bg
+    OuterGlow.Color = THEME.Accent
+    UIStroke.Color = THEME.Accent
+    UIStroke2.Color = THEME.Accent
+    KeyBox.BackgroundColor3 = THEME.Bg
+    KeyBox.PlaceholderColor3 = THEME.Accent
+    CheckBtn.BackgroundColor3 = THEME.Accent
+    pcall(function()
+        local g = Frame:FindFirstChildOfClass("UIGradient")
+        if g then
+            g.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, THEME.Bg),
+                ColorSequenceKeypoint.new(0.5, THEME.Accent),
+                ColorSequenceKeypoint.new(1, THEME.Bg),
+            })
+            g.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(0.5, 0.55),
+                NumberSequenceKeypoint.new(1, 0.15),
+            })
+        end
+    end)
+    pcall(function()
+        local g = CheckBtn:FindFirstChildOfClass("UIGradient")
+        if g then
+            g.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, THEME.Accent),
+                ColorSequenceKeypoint.new(1, THEME.Bg),
+            })
+        end
+    end)
+    for _, obj in ipairs(Frame:GetDescendants()) do
+        if obj:IsA("UIStroke") then
+            obj.Color = THEME.Accent
+        elseif obj:IsA("TextLabel") or obj:IsA("TextButton") then
+            if obj.TextColor3 ~= Color3.fromRGB(255, 255, 255) then
+                obj.TextColor3 = THEME.Text
+            end
+        end
+    end
+end
+
+-- ============ RECOLOR MENU SCRIPT GỐC SAU KHI LOAD ============
+-- Quét UI trong gethui/CoreGui/PlayerGui, mọi màu tím (hue 0.62-0.83) của script gốc
+-- được đè thành THEME.Accent / THEME.Bg. Chạy nền vĩnh viễn mỗi 3s.
+do
+    local function isPurple(c)
+        local h, s, v = c:ToHSV()
+        return s > 0.15 and h >= 0.62 and h <= 0.83
+    end
+
+    local function recolor(root)
+        for _, obj in ipairs(root:GetDescendants()) do
+            pcall(function()
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                    if isPurple(obj.TextColor3) then obj.TextColor3 = THEME.Text end
+                end
+                if obj:IsA("Frame") or obj:IsA("ImageLabel") or obj:IsA("ScrollingFrame") then
+                    if isPurple(obj.BackgroundColor3) then obj.BackgroundColor3 = THEME.Bg end
+                end
+                if obj:IsA("UIStroke") then
+                    if isPurple(obj.Color) then obj.Color = THEME.Accent end
+                end
+                if obj:IsA("UIGradient") then
+                    local pts = obj.Color.Keypoints
+                    local changed = false
+                    for i, kp in ipairs(pts) do
+                        if isPurple(kp.Value) then
+                            pts[i] = ColorSequenceKeypoint.new(kp.Time, THEME.Accent)
+                            changed = true
+                        end
+                    end
+                    if changed then obj.Color = ColorSequence.new(pts) end
+                end
+            end)
+        end
+    end
+
+    task.spawn(function()
+        task.wait(8) -- chờ menu script gốc load xong
+        while true do
+            for _, root in ipairs(getOverlayRoots()) do
+                pcall(function() recolor(root) end)
+            end
+            task.wait(3)
+        end
+    end)
+end
