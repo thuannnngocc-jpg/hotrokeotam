@@ -249,8 +249,8 @@ local conn = nil
 
 -- ===== FRAME CHÍNH =====
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 420, 0, 360)
-Frame.Position = UDim2.new(0.5, -210, 0.5, -180)
+Frame.Size = UDim2.new(0, 420, 0, 380)
+Frame.Position = UDim2.new(0.5, -210, 0.5, -190)
 Frame.BackgroundColor3 = THEME.Bg
 Frame.BorderSizePixel = 0
 Frame.Parent = ScreenGui
@@ -263,7 +263,7 @@ local function updatePanelScale()
     local camera = workspace.CurrentCamera
     if camera then
         local viewport = camera.ViewportSize
-        PanelScale.Scale = math.clamp(math.min(viewport.X / 460, viewport.Y / 400), 0.78, 1)
+        PanelScale.Scale = math.clamp(math.min(viewport.X / 460, viewport.Y / 420), 0.78, 1)
     end
 end
 updatePanelScale()
@@ -372,7 +372,7 @@ KeyBoxStroke.Parent = KeyBox
 -- ===== NÚT KIỂM TRA KEY =====
 local CheckBtn = Instance.new("TextButton")
 CheckBtn.Size = UDim2.new(1, -60, 0, 44)
-CheckBtn.Position = UDim2.new(0, 30, 0, 214)
+CheckBtn.Position = UDim2.new(0, 30, 0, 212)
 CheckBtn.BackgroundColor3 = THEME.Accent
 CheckBtn.Text = "KIỂM TRA KEY"
 CheckBtn.TextColor3 = THEME.Text
@@ -388,10 +388,10 @@ CheckBtnStroke.Thickness = 1.5
 CheckBtnStroke.Transparency = 0.5
 CheckBtnStroke.Parent = CheckBtn
 
--- ===== TRẠNG THÁI =====
+-- ===== TRẠNG THÁNG =====
 local Status = Instance.new("TextLabel")
 Status.Size = UDim2.new(1, -40, 0, 18)
-Status.Position = UDim2.new(0, 20, 0, 268)
+Status.Position = UDim2.new(0, 20, 0, 320)
 Status.BackgroundTransparency = 1
 Status.Text = "Chờ nhập key..."
 Status.TextColor3 = THEME.Accent
@@ -418,9 +418,10 @@ end
 local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", THEME.Accent2)
 GetKeyBtn.Parent = Frame
 GetKeyBtn.Size = UDim2.new(0.5, -35, 0, 42)
-GetKeyBtn.Position = UDim2.new(0.5, 5, 0, 212)
+GetKeyBtn.Position = UDim2.new(0, 30, 0, 268)
 local DiscordBtn = makeMiniBtn("💬 DISCORD", THEME.Accent)
-DiscordBtn.Size = UDim2.new(1, 0, 1, 0)
+DiscordBtn.Size = UDim2.new(0.5, -35, 0, 42)
+DiscordBtn.Position = UDim2.new(0.5, 5, 0, 268)
 
 local function copyText(txt)
     local ok = pcall(function()
