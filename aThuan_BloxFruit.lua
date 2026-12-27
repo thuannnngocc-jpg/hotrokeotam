@@ -133,8 +133,8 @@ local function applyOverlay(root)
             end
         end
     end)
-    -- Chỉ thay ảnh avatar có tên nhận diện rõ ràng của hub.
-    -- Không quét theo "logo", kích thước hoặc vị trí vì dễ bắt nhầm icon HUD/game.
+    -- Chỉ thay avatar của chính hub, không nhận diện logo/icon chung
+    -- để tránh lấy nhầm icon trái ác quỷ hoặc icon HUD của Blox Fruits.
     pcall(function()
         for _, obj in ipairs(root:GetDescendants()) do
             if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
@@ -938,8 +938,8 @@ do
             if window then
                 pcall(glass, window)
                 if age >= 5 then
-                    -- Chỉ đổi màu các thành phần nằm bên trong đúng cửa sổ aThuan.
-                    -- Không quét PlayerGui/CoreGui để tránh đè màu icon HUD của game.
+                    -- Chỉ đổi màu thành phần trong cửa sổ aThuan.
+                    -- Không quét toàn PlayerGui/CoreGui để tránh tác động HUD game.
                     for _, obj in ipairs(window:GetDescendants()) do
                         if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy") then
                             pcall(paint, obj)
