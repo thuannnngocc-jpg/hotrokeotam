@@ -299,6 +299,86 @@ UIGradient.Transparency = NumberSequence.new({
 })
 UIGradient.Parent = Frame
 
+-- ===== HIỆU ỨNG NGÔI SAO BĂNG RƠI TRONG BẢNG MENU =====
+-- Sao băng bay chéo xuống trái, đuôi mờ dần, spawn ngẫu nhiên liên tục.
+-- Tự dừng khi gate bị destroy sau khi nhập key thành công.
+do
+    Frame.ClipsDescendants = true -- sao chỉ rơi trong phạm vi bảng
+
+    local function spawnShootingStar()
+        local container = Instance.new("Frame")
+        container.Name = "ShootingStar"
+        container.Size = UDim2.new(0, 48, 0, 48)
+        container.BackgroundTransparency = 1
+        container.ZIndex = 0 -- rơi phía sau chữ và nút
+        container.Parent = Frame
+
+        -- đầu sao sáng (nằm ở tâm container)
+        local headSize = math.random(2, 4)
+        local head = Instance.new("Frame")
+        head.Name = "ShootingStar"
+        head.Size = UDim2.new(0, headSize, 0, headSize)
+        head.Position = UDim2.new(0.5, -headSize / 2, 0.5, -headSize / 2)
+        head.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        head.BorderSizePixel = 0
+        head.ZIndex = 0
+        head.Parent = container
+        local headCorner = Instance.new("UICorner")
+        headCorner.CornerRadius = UDim.new(1, 0)
+        headCorner.Parent = head
+        local headGlow = Instance.new("UIStroke")
+        headGlow.Color = Color3.fromRGB(220, 245, 255)
+        headGlow.Thickness = 1.5
+        headGlow.Transparency = 0.2
+        headGlow.Parent = head
+
+        -- đuôi sao băng: kéo dài về phía sau đầu sao, mờ dần về phía đuôi
+        local tailLen = math.random(26, 44)
+        local tail = Instance.new("Frame")
+        tail.Name = "ShootingStar"
+        tail.Size = UDim2.new(0, tailLen, 0, 2)
+        tail.Position = UDim2.new(0, 24 - tailLen, 0, 23)
+        tail.BackgroundColor3 = Color3.fromRGB(220, 245, 255)
+        tail.BorderSizePixel = 0
+        tail.ZIndex = 0
+        tail.Parent = container
+        local tailCorner = Instance.new("UICorner")
+        tailCorner.CornerRadius = UDim.new(1, 0)
+        tailCorner.Parent = tail
+        local tailGrad = Instance.new("UIGradient")
+        tailGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),   -- đầu xa nhất: mờ tít
+            NumberSequenceKeypoint.new(1, 0),   -- sát đầu sao: sáng nhất
+        })
+        tailGrad.Parent = tail
+
+        -- hướng rơi: chéo xuống trái, góc + tốc độ ngẫu nhiên nhẹ
+        local startX = math.random(60, 400)
+        local startY = -24
+        local dx = -math.random(70, 150)
+        local dy = math.random(330, 420)
+        container.Rotation = math.deg(math.atan2(dy, dx))
+        container.Position = UDim2.new(0, startX, 0, startY)
+
+        local tween = TweenService:Create(
+            container,
+            TweenInfo.new(math.random(55, 95) / 100, Enum.EasingStyle.Linear),
+            { Position = UDim2.new(0, startX + dx, 0, startY + dy) }
+        )
+        tween.Completed:Connect(function()
+            container:Destroy()
+        end)
+        tween:Play()
+    end
+
+    task.spawn(function()
+        while ScreenGui.Parent do
+            spawnShootingStar()
+            task.wait(math.random(25, 80) / 100)
+        end
+    end)
+end
+
 -- Avatar aThuan: overlay + fallback avatar hình sao nếu không có ảnh
 local AvatarFrame = Instance.new("Frame")
 AvatarFrame.Size = UDim2.new(0, 74, 0, 74)
