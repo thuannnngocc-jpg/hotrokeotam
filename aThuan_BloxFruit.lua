@@ -160,9 +160,15 @@ local function applyOverlay(root)
                     -- Logo chữ "A" đỏ của script gốc: ImageLabel vuông nhỏ nằm cạnh
                     -- tiêu đề (trong vùng header ~90px đầu của cửa sổ). Chỉ đè logo
                     -- ở vùng header để khỏi nhầm với icon item trong danh sách.
+                    -- Logo chữ "A" đỏ của script gốc thường là Frame vuông vẽ chữ A
+                    -- (không phải ImageLabel nên Image rỗng), hoặc ImageLabel Image
+                    -- trắng trong suốt (transparency 1). Cả hai đều có kích thước nhỏ
+                    -- nằm cạnh tiêu đề nên bắt theo vị trí header + kích thước vuông.
                     pcall(function()
                         local img = tostring(obj.Image or "")
-                        if img == "" or string.find(img, "rbxassetid://", 1, true) == nil then
+                        if img == ""
+                            or string.find(img, "rbxassetid://", 1, true) == nil
+                            or string.find(img, "rbxthumb://type=Asset", 1, true) == nil then
                             local node = obj.Parent
                             local isLogo = false
                             for _ = 1, 4 do
@@ -183,6 +189,19 @@ local function applyOverlay(root)
                                 and math.abs(obj.AbsoluteSize.X - obj.AbsoluteSize.Y) <= 8 then
                                 obj.Image = avatarAssetId
                                 obj.ImageTransparency = 0
+                                obj.BackgroundTransparency = 1
+                            end
+                        end
+                    end)
+                    -- Logo chữ "A" đỏ vẽ bằng Frame màu đỏ (TextLabel nền đỏ): đổi nền
+                    -- sang tím neon và viết đè chữ A bằng avatar không được, nên đổi
+                    -- cả BackgroundColor3 để ô logo hoá tím thay vì còn đỏ.
+                    pcall(function()
+                        if obj:IsA("Frame") or obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                            local n = string.lower(obj.Name or "")
+                            if string.find(n, "logo") or string.find(n, "titleicon")
+                                or string.find(n, "title_icon") then
+                                obj.BackgroundColor3 = THEME.Accent
                             end
                         end
                     end)
@@ -649,9 +668,10 @@ do
 
     -- Menu gốc dùng tông đỏ (viền, sidebar, nút, thanh tiến trình) nên phải
     -- nhận diện cả đỏ để đổi sang tím galaxy, không chỉ riêng màu tím.
+    -- Nới hue: cam đỏ (0.10) và đỏ tươi/hồng tím (0.90) cũng là đỏ cần đổi.
     local function isRed(c)
         local h, s = c:ToHSV()
-        return s > 0.22 and (h <= 0.055 or h >= 0.945)
+        return s > 0.22 and (h <= 0.10 or h >= 0.90)
     end
 
     local done = {}
@@ -755,13 +775,15 @@ do
         fade.Transparency = NumberSequence.new(1, 0)
         fade.Parent = tail
 
-        local x = math.random(60, w - 20)
-        local y = math.random(-24, math.max(0, h - 260))
-        local dx, dy = -math.random(30, 70), math.random(180, 260)
+        -- sao băng bay chéo xuống trái, đủ thời gian để băng qua hết menu
+        local x = math.random(0, w)
+        local y = math.random(-30, math.max(0, h - 120))
+        local dx, dy = -(w + 80), (h + 80)
+        local dur = math.random(90, 140) / 100
         box.Rotation = math.deg(math.atan2(dy, dx))
         box.Position = UDim2.new(0, x, 0, y)
         local tween = TweenService:Create(box,
-            TweenInfo.new(math.random(120, 180) / 100, Enum.EasingStyle.Linear),
+            TweenInfo.new(dur, Enum.EasingStyle.Linear),
             { Position = UDim2.new(0, x + dx, 0, y + dy) })
         tween.Completed:Connect(function() box:Destroy() end)
         tween:Play()
@@ -887,7 +909,11 @@ do
         local sky = frame(front, 50, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true })
         task.spawn(function()
             while sky.Parent do
-                if front.Visible then pcall(spawnStar, sky) end
+                if front.Visible then
+                    pcall(spawnStar, sky)
+                    -- rơi dồn cụm: 50% lần sau spawn ngay để luôn có sao băng trên menu
+                    if math.random() < 0.5 then pcall(spawnStar, sky) end
+                end
                 task.wait(math.random(50, 110) / 100)
             end
         end)
