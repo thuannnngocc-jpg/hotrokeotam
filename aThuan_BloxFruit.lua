@@ -682,9 +682,8 @@ end
 
 local checking = false
 local function loadMainScript()
-    if checking then return end
-    checking = true
     keyPassed = true
+    checking = true
     CheckBtn.Text = "ĐANG TẢI SCRIPT..."
     Status.Text = "Đang tải script chính..."
     Status.TextColor3 = Color3.fromRGB(120, 255, 120)
