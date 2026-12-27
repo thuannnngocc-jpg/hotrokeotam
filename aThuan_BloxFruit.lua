@@ -157,6 +157,35 @@ local function applyOverlay(root)
                             obj.ImageTransparency = 0
                         end
                     end)
+                    -- Logo chữ "A" đỏ của script gốc: ImageLabel vuông nhỏ nằm cạnh
+                    -- tiêu đề (trong vùng header ~90px đầu của cửa sổ). Chỉ đè logo
+                    -- ở vùng header để khỏi nhầm với icon item trong danh sách.
+                    pcall(function()
+                        local img = tostring(obj.Image or "")
+                        if img == "" or string.find(img, "rbxassetid://", 1, true) == nil then
+                            local node = obj.Parent
+                            local isLogo = false
+                            for _ = 1, 4 do
+                                if not node or not node:IsA("GuiObject") then break end
+                                local p = node.AbsolutePosition
+                                local win = node
+                                while win and win:IsA("GuiObject") and win.AbsoluteSize.Y < 120 do
+                                    win = win.Parent
+                                end
+                                if win and win.AbsoluteSize.Y >= 180
+                                    and (p.Y - win.AbsolutePosition.Y) < 90 then
+                                    isLogo = true
+                                    break
+                                end
+                                node = node.Parent
+                            end
+                            if isLogo and obj.AbsoluteSize.X <= 64 and obj.AbsoluteSize.Y <= 64
+                                and math.abs(obj.AbsoluteSize.X - obj.AbsoluteSize.Y) <= 8 then
+                                obj.Image = avatarAssetId
+                                obj.ImageTransparency = 0
+                            end
+                        end
+                    end)
                 end
             end
             -- Đè link Discord cũ của script gốc bằng link mới
@@ -555,8 +584,7 @@ notify("aThuan BloxFruit đã sẵn sàng! Nhập key để vào script", 5)
 do
     Frame.BackgroundColor3 = THEME.Bg
     OuterGlow.Color = THEME.Accent
-    UIStroke.Color = THEME.Accent
-    UIStroke2.Color = THEME.Accent
+    InnerGlow.Color = THEME.Accent2
     KeyBox.BackgroundColor3 = THEME.Bg
     KeyBox.PlaceholderColor3 = THEME.Accent
     CheckBtn.BackgroundColor3 = THEME.Accent
@@ -619,6 +647,13 @@ do
         return s > 0.15 and h >= 0.50 and h <= 0.83
     end
 
+    -- Menu gốc dùng tông đỏ (viền, sidebar, nút, thanh tiến trình) nên phải
+    -- nhận diện cả đỏ để đổi sang tím galaxy, không chỉ riêng màu tím.
+    local function isRed(c)
+        local h, s = c:ToHSV()
+        return s > 0.22 and (h <= 0.055 or h >= 0.945)
+    end
+
     local done = {}
     local function paint(obj)
         local box = obj
@@ -626,20 +661,27 @@ do
         if not box or box.AbsoluteSize.X == 0 then return end
         done[obj] = true
         if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-            if isPurple(obj.TextColor3) then obj.TextColor3 = THEME.Text end
+            if isPurple(obj.TextColor3) or isRed(obj.TextColor3) then
+                obj.TextColor3 = THEME.Text
+            end
         end
         local size = box.AbsoluteSize
         if size.X <= 80 and size.Y <= 45 then return end -- công tắc / ô tick giữ màu gốc
         if obj:IsA("Frame") or obj:IsA("ImageLabel") or obj:IsA("ScrollingFrame") then
-            if isPurple(obj.BackgroundColor3) then obj.BackgroundColor3 = THEME.Bg end
+            if isPurple(obj.BackgroundColor3) or isRed(obj.BackgroundColor3) then
+                obj.BackgroundColor3 = THEME.Bg
+            end
         elseif obj:IsA("UIStroke") then
-            if isPurple(obj.Color) then obj.Color = THEME.Accent end
+            if isPurple(obj.Color) or isRed(obj.Color) then obj.Color = THEME.Accent end
         elseif obj:IsA("UIGradient") then
             local pts = obj.Color.Keypoints
             local changed = false
             for i, kp in ipairs(pts) do
                 if isPurple(kp.Value) then
                     pts[i] = ColorSequenceKeypoint.new(kp.Time, THEME.Accent)
+                    changed = true
+                elseif isRed(kp.Value) then
+                    pts[i] = ColorSequenceKeypoint.new(kp.Time, THEME.Accent2)
                     changed = true
                 end
             end
@@ -930,6 +972,14 @@ do
                         if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy") then
                             pcall(paint, obj)
                         end
+                    end
+                end
+                -- Menu script gốc đôi khi nằm trong GUI của game (không phải GUI
+                -- mới), nên quét nốt PlayerGui để bắt hết phần còn sót lại.
+                for _, obj in ipairs(PlayerGui:GetDescendants()) do
+                    if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy")
+                        and not obj:FindFirstAncestor("aThuanGate") then
+                        pcall(paint, obj)
                     end
                 end
             end
