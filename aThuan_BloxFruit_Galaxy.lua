@@ -107,7 +107,7 @@ end
 
 -- ============ AVATAR ASSET (dùng chung cho gate + overlay) ============
 -- Ảnh aThuan_BloxFruit_avatar đã tải lên Roblox Creator Dashboard
-local avatarAssetId = "rbxassetid://94936326411749"
+local avatarAssetId = "rbxthumb://type=Asset&id=94936326411749&w=420&h=420"
 
 -- ============ OVERLAY: ĐÈ "TEDDY HUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
 -- Chạy nền vĩnh viễn, tự quét mọi UI trong executor, đè chữ + avatar của script gốc
@@ -133,12 +133,14 @@ local function applyOverlay(root)
                 local n = string.lower(obj.Name or "")
                 if string.find(n, "teddy") or string.find(n, "logo") or string.find(n, "avatar") or string.find(n, "icon") then
                     obj.Image = avatarAssetId
+                    obj.ImageTransparency = 0
                 end
                 -- Đè luôn mọi avatar roblox (rbxthumb) của script gốc
                 pcall(function()
                     local img = tostring(obj.Image or "")
                     if string.find(img, "rbxthumb", 1, true) or string.find(img, "rbxassetid://18782762381", 1, true) then
                         obj.Image = avatarAssetId
+                    obj.ImageTransparency = 0
                     end
                 end)
             end
@@ -300,6 +302,8 @@ AvatarFrame.Parent = Frame
 local Avatar = Instance.new("ImageLabel")
 Avatar.Size = UDim2.new(1, 0, 1, 0)
 Avatar.BackgroundTransparency = 1
+Avatar.ImageTransparency = 0
+Avatar.ScaleType = Enum.ScaleType.Fit
 Avatar.Image = avatarAssetId
 Avatar.Parent = AvatarFrame
 
