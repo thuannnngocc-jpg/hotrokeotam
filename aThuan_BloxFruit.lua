@@ -19,17 +19,18 @@ local CONFIG = {
     KeyApi = "https://athuangate-t3k9.web.zaka.live/api/collections/hub_keys/records",
     Source = "https://raw.githubusercontent.com/kazzzmo/Bloxfruitsnokey/refs/heads/main/teddyhubNew.lua",
     GateTitle = "aThuan BloxFruit",
-    AccentColor = Color3.fromRGB(138, 43, 226),
+    AccentColor = Color3.fromRGB(34, 170, 220),
     GetKeyUrl = "https://fnote.net/notes/Anr60P",
     DiscordUrl = "https://discord.gg/D4BPqVbrnm",
 }
 
 -- ============ THEME: ĐỔI MÀU TOÀN BỘ MENU (gate + menu script gốc) ============
--- Sửa 3 màu dưới đây là toàn bộ UI đổi theo. Mặc định: XANH DƯƠNG NGỌC (cyan)
+-- Sửa màu dưới đây là toàn bộ UI đổi theo. Mặc định: XANH DƯƠNG NGỌC (theo avatar aThuan)
 local THEME = {
-    Accent = Color3.fromRGB(0, 170, 255),   -- màu nhấn: viền, nút, gạch đầu dòng, tab
-    Bg     = Color3.fromRGB(8, 14, 24),     -- nền bảng menu (tối, cùng tông accent)
-    Text   = Color3.fromRGB(220, 240, 255), -- màu chữ chính
+    Accent  = Color3.fromRGB(34, 170, 220),  -- màu nhấn chính: xanh dương avatar
+    Accent2 = Color3.fromRGB(91, 214, 198),  -- màu nhấn phụ: teal nền avatar
+    Bg      = Color3.fromRGB(10, 22, 38),    -- nền bảng menu (navy tối)
+    Text    = Color3.fromRGB(210, 245, 255), -- màu chữ chính
 }
 
 
@@ -249,7 +250,7 @@ local conn = nil
 local Frame = Instance.new("Frame")
 Frame.Size = UDim2.new(0, 420, 0, 360)
 Frame.Position = UDim2.new(0.5, -210, 0.5, -180)
-Frame.BackgroundColor3 = Color3.fromRGB(12, 7, 28)
+Frame.BackgroundColor3 = THEME.Bg
 Frame.BorderSizePixel = 0
 Frame.Parent = ScreenGui
 
@@ -275,22 +276,22 @@ UICorner.Parent = Frame
 
 -- Outer glow tím tạo chiều sâu cho khung kính thiên hà
 local OuterGlow = Instance.new("UIStroke")
-OuterGlow.Color = Color3.fromRGB(125, 75, 255)
+OuterGlow.Color = THEME.Accent
 OuterGlow.Thickness = 6
 OuterGlow.Transparency = 0.78
 OuterGlow.Parent = Frame
 
 local UIStroke = Instance.new("UIStroke")
-UIStroke.Color = Color3.fromRGB(190, 135, 255)
+UIStroke.Color = THEME.Accent2
 UIStroke.Thickness = 2.5
 UIStroke.Transparency = 0.08
 UIStroke.Parent = Frame
 
 local UIGradient = Instance.new("UIGradient")
 UIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 10, 52)),
-    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(65, 22, 112)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 8, 42)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 18, 34)),
+    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(22, 78, 122)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 14, 28)),
 })
 UIGradient.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.1),
@@ -328,7 +329,7 @@ end)
 local AvatarStar = Instance.new("Frame")
 AvatarStar.Size = UDim2.new(0, 58, 0, 58)
 AvatarStar.Position = UDim2.new(0.5, -29, 0.5, -29)
-AvatarStar.BackgroundColor3 = Color3.fromRGB(90, 40, 180)
+AvatarStar.BackgroundColor3 = Color3.fromRGB(30, 140, 220)
 AvatarStar.BackgroundTransparency = 0.1
 AvatarStar.BorderSizePixel = 0
 AvatarStar.Visible = false
@@ -361,7 +362,7 @@ AvatarCorner.CornerRadius = UDim.new(1, 0)
 AvatarCorner.Parent = Avatar
 
 local AvatarStroke = Instance.new("UIStroke")
-AvatarStroke.Color = Color3.fromRGB(180, 120, 255)
+AvatarStroke.Color = THEME.Accent2
 AvatarStroke.Thickness = 2
 AvatarStroke.Parent = Avatar
 
@@ -370,16 +371,16 @@ Title.Size = UDim2.new(1, 0, 0, 44)
 Title.Position = UDim2.new(0, 0, 0, 84)
 Title.BackgroundTransparency = 1
 Title.Text = CONFIG.GateTitle
-Title.TextColor3 = Color3.fromRGB(230, 220, 255)
+Title.TextColor3 = THEME.Text
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 26
 Title.Parent = Frame
 
 local TitleGradient = Instance.new("UIGradient")
 TitleGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 150, 255)),
+    ColorSequenceKeypoint.new(0, THEME.Accent2),
     ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 100, 255)),
+    ColorSequenceKeypoint.new(1, THEME.Accent),
 })
 TitleGradient.Parent = Title
 
@@ -388,7 +389,7 @@ Subtitle.Size = UDim2.new(1, 0, 0, 22)
 Subtitle.Position = UDim2.new(0, 0, 0, 128)
 Subtitle.BackgroundTransparency = 1
 Subtitle.Text = "✦ Nhập key để vào aThuan BloxFruit ✦"
-Subtitle.TextColor3 = Color3.fromRGB(180, 160, 220)
+Subtitle.TextColor3 = Color3.fromRGB(140, 205, 235)
 Subtitle.Font = Enum.Font.Gotham
 Subtitle.TextSize = 14
 Subtitle.Parent = Frame
@@ -396,11 +397,11 @@ Subtitle.Parent = Frame
 local KeyBox = Instance.new("TextBox")
 KeyBox.Size = UDim2.new(1, -60, 0, 42)
 KeyBox.Position = UDim2.new(0, 30, 0, 160)
-KeyBox.BackgroundColor3 = Color3.fromRGB(19, 11, 39)
+KeyBox.BackgroundColor3 = Color3.fromRGB(8, 16, 30)
 KeyBox.Text = ""
 KeyBox.PlaceholderText = "Nhập key của bạn..."
 KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-KeyBox.PlaceholderColor3 = Color3.fromRGB(120, 100, 160)
+KeyBox.PlaceholderColor3 = Color3.fromRGB(90, 160, 200)
 KeyBox.Font = Enum.Font.Gotham
 KeyBox.TextSize = 15
 KeyBox.Parent = Frame
@@ -410,7 +411,7 @@ UICorner2.CornerRadius = UDim.new(0, 15)
 UICorner2.Parent = KeyBox
 
 local UIStroke2 = Instance.new("UIStroke")
-UIStroke2.Color = Color3.fromRGB(160, 110, 245)
+UIStroke2.Color = THEME.Accent
 UIStroke2.Thickness = 1.5
 UIStroke2.Parent = KeyBox
 
@@ -426,8 +427,8 @@ CheckBtn.Parent = Frame
 
 local CheckGradient = Instance.new("UIGradient")
 CheckGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(160, 60, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(90, 20, 200)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 190, 235)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 110, 200)),
 })
 CheckGradient.Parent = CheckBtn
 
@@ -455,7 +456,7 @@ BottomRow.Parent = Frame
 local function makeMiniBtn(text, accent)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(0.485, 0, 1, 0)
-    btn.BackgroundColor3 = Color3.fromRGB(30, 18, 55)
+    btn.BackgroundColor3 = Color3.fromRGB(14, 30, 50)
     btn.Text = text
     btn.TextColor3 = accent
     btn.Font = Enum.Font.GothamBold
@@ -470,7 +471,7 @@ local function makeMiniBtn(text, accent)
     s.Transparency = 0.4
     s.Parent = btn
     btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(45, 28, 80)}):Play()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(25, 55, 85)}):Play()
     end)
     btn.MouseLeave:Connect(function()
         TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(30, 18, 55)}):Play()
@@ -478,11 +479,11 @@ local function makeMiniBtn(text, accent)
     return btn
 end
 
-local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", Color3.fromRGB(225, 170, 255))
+local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", THEME.Accent2)
 GetKeyBtn.Parent = Frame
 GetKeyBtn.Size = UDim2.new(0.5, -35, 0, 42)
 GetKeyBtn.Position = UDim2.new(0.5, 5, 0, 212)
-local DiscordBtn = makeMiniBtn("💬 DISCORD", Color3.fromRGB(190, 150, 255))
+local DiscordBtn = makeMiniBtn("💬 DISCORD", THEME.Accent)
 DiscordBtn.Size = UDim2.new(1, 0, 1, 0)
 
 local function copyText(txt)
@@ -658,12 +659,12 @@ do
 end
 
 -- ============ RECOLOR MENU SCRIPT GỐC SAU KHI LOAD ============
--- Quét UI trong gethui/CoreGui/PlayerGui, mọi màu tím (hue 0.62-0.83) của script gốc
+-- Quét UI trong gethui/CoreGui/PlayerGui, mọi màu tím/xanh dương (hue 0.50-0.83) của script gốc
 -- được đè thành THEME.Accent / THEME.Bg. Chạy nền vĩnh viễn mỗi 3s.
 do
     local function isPurple(c)
         local h, s, v = c:ToHSV()
-        return s > 0.15 and h >= 0.62 and h <= 0.83
+        return s > 0.15 and h >= 0.50 and h <= 0.83
     end
 
     local function recolor(root)
