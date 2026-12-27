@@ -133,23 +133,81 @@ local function applyOverlay(root)
             end
         end
     end)
-    -- Chỉ thay avatar của chính hub, không nhận diện logo/icon chung
-    -- để tránh lấy nhầm icon trái ác quỷ hoặc icon HUD của Blox Fruits.
+    -- Đè avatar/logo của script gốc bằng avatar aThuan
+    -- CHỈ đè avatar/logo, KHÔNG đè icon trái ác quỷ (fruit icon):
+    --  - theo tên: ajjans / logo / avatar (bỏ "icon" vì icon trái ác quỷ
+    --    trong menu script gốc cũng tên "Icon" -> bị đè nhầm thành avatar)
+    --  - theo ảnh: rbxthumb loại Avatar/HeadShot (ảnh nhân vật) hoặc asset
+    --    cũ 18782762381 của Teddy; rbxthumb type=Asset là icon item -> giữ nguyên
     pcall(function()
         for _, obj in ipairs(root:GetDescendants()) do
             if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
                 local n = string.lower(obj.Name or "")
-                local isHubAvatar =
-                    string.find(n, "avatar", 1, true) ~= nil
-                    or string.find(n, "ajjans", 1, true) ~= nil
-                if isHubAvatar then
+                if string.find(n, "ajjans", 1, true) or string.find(n, "avatar", 1, true) then
                     obj.Image = avatarAssetId
                     obj.ImageTransparency = 0
+                else
+                    -- Đè avatar roblox của script gốc (ảnh nhân vật, không phải icon item)
+                    pcall(function()
+                        local img = tostring(obj.Image or "")
+                        if string.find(img, "rbxassetid://18782762381", 1, true)
+                            or string.find(img, "rbxthumb://type=Avatar", 1, true)
+                            or string.find(img, "rbxthumb://type=HeadShot", 1, true) then
+                            obj.Image = avatarAssetId
+                            obj.ImageTransparency = 0
+                        end
+                    end)
+                    -- Logo chữ "A" đỏ của script gốc: ImageLabel vuông nhỏ nằm cạnh
+                    -- tiêu đề (trong vùng header ~90px đầu của cửa sổ). Chỉ đè logo
+                    -- ở vùng header để khỏi nhầm với icon item trong danh sách.
+                    -- Logo chữ "A" đỏ của script gốc thường là Frame vuông vẽ chữ A
+                    -- (không phải ImageLabel nên Image rỗng), hoặc ImageLabel Image
+                    -- trắng trong suốt (transparency 1). Cả hai đều có kích thước nhỏ
+                    -- nằm cạnh tiêu đề nên bắt theo vị trí header + kích thước vuông.
+                    pcall(function()
+                        local img = tostring(obj.Image or "")
+                        if img == ""
+                            or string.find(img, "rbxassetid://", 1, true) == nil
+                            or string.find(img, "rbxthumb://type=Asset", 1, true) == nil then
+                            local node = obj.Parent
+                            local isLogo = false
+                            for _ = 1, 4 do
+                                if not node or not node:IsA("GuiObject") then break end
+                                local p = node.AbsolutePosition
+                                local win = node
+                                while win and win:IsA("GuiObject") and win.AbsoluteSize.Y < 120 do
+                                    win = win.Parent
+                                end
+                                if win and win.AbsoluteSize.Y >= 180
+                                    and (p.Y - win.AbsolutePosition.Y) < 90 then
+                                    isLogo = true
+                                    break
+                                end
+                                node = node.Parent
+                            end
+                            if isLogo and obj.AbsoluteSize.X <= 64 and obj.AbsoluteSize.Y <= 64
+                                and math.abs(obj.AbsoluteSize.X - obj.AbsoluteSize.Y) <= 8 then
+                                obj.Image = avatarAssetId
+                                obj.ImageTransparency = 0
+                                obj.BackgroundTransparency = 1
+                            end
+                        end
+                    end)
+                    -- Logo chữ "A" đỏ vẽ bằng Frame màu đỏ (TextLabel nền đỏ): đổi nền
+                    -- sang tím neon và viết đè chữ A bằng avatar không được, nên đổi
+                    -- cả BackgroundColor3 để ô logo hoá tím thay vì còn đỏ.
+                    pcall(function()
+                        if obj:IsA("Frame") or obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                            local n = string.lower(obj.Name or "")
+                            if string.find(n, "logo") or string.find(n, "titleicon")
+                                or string.find(n, "title_icon") then
+                                obj.BackgroundColor3 = THEME.Accent
+                            end
+                        end
+                    end)
                 end
             end
-        end
-    end)
-    -- Đè link Discord cũ của script gốc bằng link mới
+            -- Đè link Discord cũ của script gốc bằng link mới
             if obj:IsA("TextLabel") or obj:IsA("TextButton") then
                 pcall(function()
                     local t = obj.Text or ""
@@ -938,8 +996,8 @@ do
             if window then
                 pcall(glass, window)
                 if age >= 5 then
-                    -- Chỉ đổi màu thành phần trong cửa sổ aThuan.
-                    -- Không quét toàn PlayerGui/CoreGui để tránh tác động HUD game.
+                    -- Chỉ tô màu trong đúng cửa sổ aThuan đã nhận diện.
+                    -- Không quét PlayerGui toàn cục để giữ nguyên HUD/icon Blox Fruits.
                     for _, obj in ipairs(window:GetDescendants()) do
                         if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy") then
                             pcall(paint, obj)
