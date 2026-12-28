@@ -1,5 +1,5 @@
 --[[
-    aThuan BloxFruit - Key Gate v14 (CHUYỂN SANG AJJANSHUB + OVERLAY)
+    aThuan BloxFruit - Key Gate v15 GALAXY INTEGRATED (AJJANSHUB + OVERLAY + GALAXY FX)
     - Giao diện bảng key tím bo góc, không phủ nền galaxy bên ngoài
     - Nhập key -> check qua server athuangate-t3k9.web.zaka.live (hub_keys)
     - Key hợp lệ (active, chưa hết hạn) -> load AJJANSHUB NOKEY (bypass key)
@@ -334,7 +334,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, 0, 0, 46)
 Title.Position = UDim2.new(0, 0, 0, 10)
 Title.BackgroundTransparency = 1
-Title.Text = "aThuan BloxFruit"
+Title.Text = "aThuan BloxFruit v15"
 Title.TextColor3 = THEME.Text
 Title.TextSize = 24
 Title.Font = Enum.Font.GothamBold
@@ -352,7 +352,7 @@ local SubTitle = Instance.new("TextLabel")
 SubTitle.Size = UDim2.new(1, 0, 0, 20)
 SubTitle.Position = UDim2.new(0, 0, 0, 54)
 SubTitle.BackgroundTransparency = 1
-SubTitle.Text = "Hệ thống key bảo mật v14"
+SubTitle.Text = "Hệ thống key bảo mật v15 • GALAXY"
 SubTitle.TextColor3 = THEME.Accent
 SubTitle.TextSize = 13
 SubTitle.Font = Enum.Font.Gotham
@@ -643,16 +643,19 @@ do
     local function toGalaxy(c, isBg, big)
         if not c then return nil end
         local h, s, v = c:ToHSV()
-        if s <= 0.12 then return nil end
-        if not (h <= 0.105 or h >= 0.895) then return nil end
-        local nh = 0.748 + (h <= 0.105 and h * 0.5 or (1 - h) * 0.5)
-        local ns = math.clamp(s * 0.92, 0, 1)
+        -- bắt rộng mọi tông nóng: đỏ, cam đất, hồng đậm, đỏ tía cũ
+        if s <= 0.10 then return nil end
+        if not (h <= 0.15 or h >= 0.80) then return nil end
+        -- tím galaxy: xanh tím chủ đạo, điểm nhấn hồng nebula
+        local nh = 0.755 + (h <= 0.15 and h * 0.35 or (1 - h) * 0.35)
+        if math.random() < 0.5 then nh = 0.855 end
+        local ns = math.clamp(s * 0.95, 0, 1)
         local nv = v
         if isBg then
             if big then
-                nv = math.min(v, 0.38) -- mảng nền lớn: tím vũ trụ tối
+                nv = math.min(v, 0.34) -- mảng nền lớn: tím vũ trụ tối
             else
-                nv = math.clamp(v, 0.35, 0.80) -- nút nhỏ: tím neon
+                nv = math.clamp(v, 0.55, 0.95) -- nút nhỏ: tím neon nổi bật
             end
         end
         return Color3.fromHSV(nh, ns, nv)
@@ -867,7 +870,7 @@ do
         local function consider(node, gui, poolArea, setBest)
             if not node or not node.Parent then return end
             local sz = node.AbsoluteSize
-            if sz.X < 240 or sz.Y < 140 then return end
+            if sz.X < 200 or sz.Y < 120 then return end
             if sz.X > screen.X * 0.96 and sz.Y > screen.Y * 0.96 then return end
             local area = sz.X * sz.Y
             if setBest and area > poolArea then
@@ -908,9 +911,14 @@ do
         -- Ưu tiên khung có tiêu đề hub; nếu không có thì lấy khung lớn nhất của GUI lạ
         if best then return best, bestGui end
         if fallback and fallbackGui and not HUB_SKIP_NAMES[fallbackGui.Name] then
-            hubGuiCache[fallbackGui] = true
-            hubGuis[fallbackGui] = true
-            return fallback, fallbackGui
+            local nm = string.lower(fallbackGui.Name or "")
+            local system = string.find(nm, "roblox", 1, true) or string.find(nm, "touch", 1, true)
+                or string.find(nm, "chat", 1, true) or string.find(nm, "playerlist", 1, true)
+            if not system then
+                hubGuiCache[fallbackGui] = true
+                hubGuis[fallbackGui] = true
+                return fallback, fallbackGui
+            end
         end
         return nil, nil
     end
@@ -1071,8 +1079,8 @@ do
 
         -- sao băng rơi dày đặc khắp menu, nhiều vệt cùng lúc
         local sky = frame(front, front.ZIndex + 1, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true })
-        -- rải sẵn 18 vệt để mở menu là thấy ngay
-        for _ = 1, 18 do pcall(spawnStar, sky) end
+        -- rải sẵn 24 vệt để mở menu là thấy ngay
+        for _ = 1, 24 do pcall(spawnStar, sky) end
         task.spawn(function()
             while sky.Parent do
                 if front.Visible then
@@ -1248,7 +1256,7 @@ do
             paintTicks = paintTicks + 1
             for gui in pairs(targets) do
                 pcall(paintTree, gui)
-                if paintTicks % 8 == 0 then
+                if paintTicks % 4 == 0 then
                     pcall(applyToggleAvatar, gui, window)
                 end
             end
