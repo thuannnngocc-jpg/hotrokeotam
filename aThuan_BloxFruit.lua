@@ -863,14 +863,17 @@ do
     local function findWindow()
         local screen = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
         local best, bestGui, bestArea = nil, nil, 0
-        local function consider(node, gui)
+        local fallback, fallbackGui, fallbackArea = nil, nil, 0
+        local function consider(node, gui, poolArea, setBest)
             if not node or not node.Parent then return end
             local sz = node.AbsoluteSize
-            if sz.X < 280 or sz.Y < 170 then return end
+            if sz.X < 240 or sz.Y < 140 then return end
             if sz.X > screen.X * 0.96 and sz.Y > screen.Y * 0.96 then return end
             local area = sz.X * sz.Y
-            if area > bestArea then
+            if setBest and area > poolArea then
                 best, bestGui, bestArea = node, gui, area
+            elseif not setBest and area > poolArea then
+                fallback, fallbackGui, fallbackArea = node, gui, area
             end
         end
 
@@ -885,19 +888,31 @@ do
                             if title then
                                 local node = title.Parent
                                 while node and node ~= gui do
-                                    if node:IsA("GuiObject") then consider(node, gui) end
+                                    if node:IsA("GuiObject") then consider(node, gui, bestArea, true) end
                                     node = node.Parent
                                 end
                             end
                             for _, d in ipairs(gui:GetDescendants()) do
-                                if d:IsA("GuiObject") then consider(d, gui) end
+                                if d:IsA("GuiObject") then consider(d, gui, bestArea, true) end
+                            end
+                        else
+                            -- fallback: khung lớn nhất của ScreenGui lạ (menu chưa đủ từ khóa)
+                            for _, d in ipairs(gui:GetDescendants()) do
+                                if d:IsA("GuiObject") then consider(d, gui, fallbackArea, false) end
                             end
                         end
                     end
                 end
             end)
         end
-        return best, bestGui
+        -- Ưu tiên khung có tiêu đề hub; nếu không có thì lấy khung lớn nhất của GUI lạ
+        if best then return best, bestGui end
+        if fallback and fallbackGui and not HUB_SKIP_NAMES[fallbackGui.Name] then
+            hubGuiCache[fallbackGui] = true
+            hubGuis[fallbackGui] = true
+            return fallback, fallbackGui
+        end
+        return nil, nil
     end
 
     -- ===== VẼ NỀN THÊN HÀ + VIỀN =====
@@ -1054,18 +1069,19 @@ do
         flow.Parent = line
         loop(flow, 4, { Rotation = 360 }, Enum.EasingStyle.Linear, false)
 
-        -- sao băng rơi khắp menu (dày hơn, nhiều cặp cùng lúc)
+        -- sao băng rơi dày đặc khắp menu, nhiều vệt cùng lúc
         local sky = frame(front, front.ZIndex + 1, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true })
-        -- rải sẵn vài vệt sao băng để mở menu là thấy ngay
-        for _ = 1, 10 do pcall(spawnStar, sky) end
+        -- rải sẵn 18 vệt để mở menu là thấy ngay
+        for _ = 1, 18 do pcall(spawnStar, sky) end
         task.spawn(function()
             while sky.Parent do
                 if front.Visible then
                     pcall(spawnStar, sky)
-                    if math.random() < 0.85 then pcall(spawnStar, sky) end
-                    if math.random() < 0.4 then pcall(spawnStar, sky) end
+                    pcall(spawnStar, sky)
+                    if math.random() < 0.8 then pcall(spawnStar, sky) end
+                    if math.random() < 0.5 then pcall(spawnStar, sky) end
                 end
-                task.wait(math.random(18, 40) / 100)
+                task.wait(math.random(10, 22) / 100)
             end
         end)
 
