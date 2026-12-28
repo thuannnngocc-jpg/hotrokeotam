@@ -116,36 +116,6 @@ end
 -- Ảnh aThuan_BloxFruit_avatar đã tải lên Roblox Creator Dashboard
 local avatarAssetId = "rbxthumb://type=Asset&id=94936326411749&w=420&h=420"
 
--- Tìm ĐÚNG GUI của script gốc: ScreenGui chứa tiêu đề "aThuan BloxFruit"
--- (đã được đổi từ "AjjansHub" ở pass chữ bên dưới). Loại trừ gate aThuanGate
--- của mình và RobloxGui của game để avatar KHÔNG bao giờ dính vào UI game
--- (player list, HUD, nút điều khiển, avatar nhân vật trong game...).
-local function findHubGui()
-    local roots = {}
-    if gethui then
-        local ok, hu = pcall(gethui)
-        if ok and hu then table.insert(roots, hu) end
-    end
-    pcall(function()
-        local cg = game:GetService("CoreGui")
-        if cg then table.insert(roots, cg) end
-    end)
-    table.insert(roots, PlayerGui)
-    for _, root in ipairs(roots) do
-        for _, obj in ipairs(root:GetDescendants()) do
-            if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
-                and string.find(obj.Text or "", "aThuan BloxFruit", 1, true)
-                and not obj:FindFirstAncestor("aThuanGate") then
-                local gui = obj:FindFirstAncestorOfClass("ScreenGui")
-                if gui and gui.Name ~= "aThuanGate" and gui.Name ~= "RobloxGui" then
-                    return gui
-                end
-            end
-        end
-    end
-    return nil
-end
-
 -- ============ OVERLAY: ĐÈ "AJJANSHUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
 -- Chạy nền vĩnh viễn, tự quét mọi UI trong executor, đè chữ + avatar của script gốc
 local function applyOverlay(root)
@@ -169,13 +139,8 @@ local function applyOverlay(root)
     --    trong menu script gốc cũng tên "Icon" -> bị đè nhầm thành avatar)
     --  - theo ảnh: rbxthumb loại Avatar/HeadShot (ảnh nhân vật) hoặc asset
     --    cũ 18782762381 của Teddy; rbxthumb type=Asset là icon item -> giữ nguyên
-    -- QUAN TRỌNG: chỉ chạy trong ScreenGui của script gốc (tìm qua tiêu đề đã
-    -- đổi), tuyệt đối không quét PlayerGui/CoreGui chung vì avatar sẽ dính vào
-    -- HUD, player list, nút điều khiển của game và avatar nhân vật Roblox.
-    local hubGui = findHubGui()
-    if hubGui then
     pcall(function()
-        for _, obj in ipairs(hubGui:GetDescendants()) do
+        for _, obj in ipairs(root:GetDescendants()) do
             if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
                 local n = string.lower(obj.Name or "")
                 if string.find(n, "ajjans") or string.find(n, "logo") or string.find(n, "avatar") then
@@ -253,7 +218,6 @@ local function applyOverlay(root)
             end
         end
     end)
-    end -- end if hubGui
 end
 
 local overlayTargets = {}
@@ -722,16 +686,9 @@ do
             end
         end
         local size = box.AbsoluteSize
-        -- Nút nhỏ / công tắc: chỉ đổi màu NỀN nếu nó đang ĐỎ (sát thương đỏ
-        -- còn sót), còn các nút màu tím/tối khác thì giữ nguyên để không phá
-        -- công tắc bật/tắt đang hiện đúng màu tím sau lần đổi trước.
-        local isSmall = size.X <= 80 and size.Y <= 45
-        if isSmall and not (obj:IsA("Frame") or obj:IsA("ImageLabel")
-            or obj:IsA("ScrollingFrame")) then return end
+        if size.X <= 80 and size.Y <= 45 then return end -- công tắc / ô tick giữ màu gốc
         if obj:IsA("Frame") or obj:IsA("ImageLabel") or obj:IsA("ScrollingFrame") then
-            if isRed(obj.BackgroundColor3) then
-                obj.BackgroundColor3 = THEME.Bg
-            elseif not isSmall and isPurple(obj.BackgroundColor3) then
+            if isPurple(obj.BackgroundColor3) or isRed(obj.BackgroundColor3) then
                 obj.BackgroundColor3 = THEME.Bg
             end
         elseif obj:IsA("UIStroke") then
@@ -954,11 +911,10 @@ do
             while sky.Parent do
                 if front.Visible then
                     pcall(spawnStar, sky)
-                    -- rơi dồn cụm: 70% lần sau spawn ngay để luôn có 1-2 sao
-                    -- băng cùng lúc trên menu (đặt tên đúng "sao băng rơi")
-                    if math.random() < 0.7 then pcall(spawnStar, sky) end
+                    -- rơi dồn cụm: 50% lần sau spawn ngay để luôn có sao băng trên menu
+                    if math.random() < 0.5 then pcall(spawnStar, sky) end
                 end
-                task.wait(math.random(35, 70) / 100)
+                task.wait(math.random(50, 110) / 100)
             end
         end)
 
