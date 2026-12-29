@@ -1,343 +1,229 @@
 --[[
-    AllInOne Hub - 1 file duy nhất, không cần key
-    Gộp 5 script: TeddyHub (Blox Fruits), AjjansHub (Blox Fruits),
-    QuantumOnyx (BloxFruits/CutTrees/KickALuckyBlock/SlimeRNG)
+    ZVNAI3 VIP - AllInOne Hub (1 file duy nhat)
+    Tong hop 3 loader ban da gui. Paste toan bo file nay vao executor roi Execute.
+    Luu y: day la launcher tai loader tu URL, khong phai source goc da giai ma.
 ]]
 
-local HttpService = game:GetService("HttpService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-
--- ========== DANH SÁCH SCRIPT ==========
 local Scripts = {
     {
-        Name = "TeddyHub",
-        Game = "Blox Fruits",
-        Note = "Farm, raid, trade,...",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/kazzzmo/Bloxfruitsnokey/refs/heads/main/teddyhubNew.lua",
+        Name = "Blox Fruits - TeddyHub NoKey",
+        Sub = "teddyhubNew.lua",
+        Url = "https://raw.githubusercontent.com/kazzzmo/Bloxfruitsnokey/refs/heads/main/teddyhubNew.lua",
     },
     {
-        Name = "AjjansHub",
-        Game = "Blox Fruits",
-        Note = "Nokey - auto farm",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/thuannnngocc-jpg/athuan-api/refs/heads/main/ajjanshub_nokey.lua",
+        Name = "QuantumOnyx - All Games",
+        Sub = "QuantumOnyx.lua",
+        Url = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/QuantumOnyx.lua",
     },
     {
-        Name = "QuantumOnyx - BloxFruits",
-        Game = "Blox Fruits",
-        Note = "Giao diện QuantumOnyx",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/Games/BloxFruits.lua",
-    },
-    {
-        Name = "QuantumOnyx - CutTrees",
-        Game = "Cut Trees",
-        Note = "Auto farm gỗ",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/Games/CutTrees.lua",
-    },
-    {
-        Name = "QuantumOnyx - KickALuckyBlock",
-        Game = "Kick A Lucky Block",
-        Note = "Auto kick block",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/Games/KickALuckyBlock.lua",
-    },
-    {
-        Name = "QuantumOnyx - SlimeRNG",
-        Game = "Slime RNG",
-        Note = "Auto slime",
-        Type = "URL",
-        Data = "https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/Games/SlimeRNG.lua",
+        Name = "AjjansHub NoKey",
+        Sub = "ajjanshub_nokey.lua",
+        Url = "https://raw.githubusercontent.com/thuannnngocc-jpg/athuan-api/refs/heads/main/ajjanshub_nokey.lua",
     },
 }
 
--- ========== STATE ==========
-local Running = {}
-local CurrentName = nil
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local UserInputService = game:GetService("UserInputService")
 
-local function Notify(title, text)
-    pcall(function()
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = title,
-            Text = text,
-            Duration = 4,
-        })
-    end)
-end
+local Old = PlayerGui:FindFirstChild("ZVNAI3_AllInOneHub")
+if Old then Old:Destroy() end
 
--- ========== UI ==========
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "AllInOneHub"
+Gui.Name = "ZVNAI3_AllInOneHub"
 Gui.ResetOnSpawn = false
 Gui.DisplayOrder = 999
-Gui.IgnoreGuiInset = true
-pcall(function()
-    Gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-end)
-if not Gui.Parent then
-    Gui.Parent = game:GetService("Players").LocalPlayer.PlayerGui
-end
+Gui.Parent = PlayerGui
 
--- Main frame
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(480, 340)
-Main.Position = UDim2.fromScale(0.5, 0.5)
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
-Main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-Main.BorderSize = 0
+Main.Position = UDim2.fromScale(0.5, 0.5)
+Main.Size = UDim2.fromOffset(430, 360)
+Main.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+Main.BorderSizePixel = 0
 Main.Active = true
-Main.Draggable = true
 Main.Parent = Gui
-
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 12)
-MainCorner.Parent = Main
-
-local MainStroke = Instance.new("UIStroke")
-MainStroke.Color = Color3.fromRGB(60, 60, 80)
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 14)
+local MainStroke = Instance.new("UIStroke", Main)
+MainStroke.Color = Color3.fromRGB(0, 170, 255)
 MainStroke.Thickness = 1.5
-MainStroke.Parent = Main
 
--- Title
+local Top = Instance.new("Frame")
+Top.Size = UDim2.new(1, 0, 0, 58)
+Top.BackgroundColor3 = Color3.fromRGB(16, 26, 48)
+Top.BorderSizePixel = 0
+Top.Parent = Main
+Instance.new("UICorner", Top).CornerRadius = UDim.new(0, 14)
+local TopFix = Instance.new("Frame")
+TopFix.Position = UDim2.fromOffset(0, 40)
+TopFix.Size = UDim2.new(1, 0, 0, 18)
+TopFix.BackgroundColor3 = Color3.fromRGB(16, 26, 48)
+TopFix.BorderSizePixel = 0
+TopFix.Parent = Top
+
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -100, 0, 44)
-Title.Position = UDim2.fromOffset(16, 0)
+Title.Position = UDim2.fromOffset(16, 8)
+Title.Size = UDim2.new(1, -70, 0, 24)
 Title.BackgroundTransparency = 1
-Title.Text = "ALL IN ONE HUB"
-Title.TextColor3 = Color3.fromRGB(240, 240, 250)
-Title.TextSize = 20
 Title.Font = Enum.Font.GothamBold
+Title.TextSize = 19
 Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.Parent = Main
+Title.TextColor3 = Color3.fromRGB(240, 246, 255)
+Title.Text = "ZVNAI3 VIP - AllInOne"
+Title.Parent = Top
 
-local Subtitle = Instance.new("TextLabel")
-Subtitle.Size = UDim2.new(1, -100, 0, 16)
-Subtitle.Position = UDim2.fromOffset(16, 28)
-Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "5 script - không cần key"
-Subtitle.TextColor3 = Color3.fromRGB(140, 140, 165)
-Subtitle.TextSize = 12
-Subtitle.Font = Enum.Font.Gotham
-Subtitle.TextXAlignment = Enum.TextXAlignment.Left
-Subtitle.Parent = Main
+local SubTitle = Instance.new("TextLabel")
+SubTitle.Position = UDim2.fromOffset(16, 32)
+SubTitle.Size = UDim2.new(1, -70, 0, 18)
+SubTitle.BackgroundTransparency = 1
+SubTitle.Font = Enum.Font.Gotham
+SubTitle.TextSize = 13
+SubTitle.TextXAlignment = Enum.TextXAlignment.Left
+SubTitle.TextColor3 = Color3.fromRGB(140, 160, 185)
+SubTitle.Text = "Chon 1 script de chay - RightShift an/hien"
+SubTitle.Parent = Top
 
--- Close button
-local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.fromOffset(32, 32)
-CloseBtn.Position = UDim2.new(1, -44, 0, 10)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(220, 70, 70)
-CloseBtn.Text = "X"
-CloseBtn.TextColor3 = Color3.new(1, 1, 1)
-CloseBtn.TextSize = 14
-CloseBtn.Font = Enum.Font.GothamBold
-CloseBtn.BorderSize = 0
-CloseBtn.Parent = Main
+local Close = Instance.new("TextButton")
+Close.AnchorPoint = Vector2.new(1, 0)
+Close.Position = UDim2.new(1, -12, 0, 12)
+Close.Size = UDim2.fromOffset(32, 32)
+Close.BackgroundColor3 = Color3.fromRGB(255, 92, 72)
+Close.BorderSizePixel = 0
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 15
+Close.TextColor3 = Color3.new(1, 1, 1)
+Close.Text = "X"
+Close.Parent = Top
+Instance.new("UICorner", Close).CornerRadius = UDim.new(1, 0)
 
-local CloseCorner = Instance.new("UICorner")
-CloseCorner.CornerRadius = UDim.new(1, 0)
-CloseCorner.Parent = CloseBtn
+local Status = Instance.new("TextLabel")
+Status.Position = UDim2.fromOffset(16, 68)
+Status.Size = UDim2.new(1, -32, 0, 30)
+Status.BackgroundColor3 = Color3.fromRGB(15, 25, 45)
+Status.BorderSizePixel = 0
+Status.Font = Enum.Font.Gotham
+Status.TextSize = 13
+Status.TextXAlignment = Enum.TextXAlignment.Left
+Status.TextColor3 = Color3.fromRGB(0, 230, 118)
+Status.Text = "  San sang. Chua chay script nao."
+Status.Parent = Main
+Instance.new("UICorner", Status).CornerRadius = UDim.new(0, 8)
 
--- Minimize button
-local MinBtn = Instance.new("TextButton")
-MinBtn.Size = UDim2.fromOffset(32, 32)
-MinBtn.Position = UDim2.new(1, -82, 0, 10)
-MinBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
-MinBtn.Text = "_"
-MinBtn.TextColor3 = Color3.new(1, 1, 1)
-MinBtn.TextSize = 14
-MinBtn.Font = Enum.Font.GothamBold
-MinBtn.BorderSize = 0
-MinBtn.Parent = Main
-
-local MinCorner = Instance.new("UICorner")
-MinCorner.CornerRadius = UDim.new(1, 0)
-MinCorner.Parent = MinBtn
-
--- Status bar
-local StatusFrame = Instance.new("Frame")
-StatusFrame.Size = UDim2.new(1, -32, 0, 34)
-StatusFrame.Position = UDim2.fromOffset(16, 52)
-StatusFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
-StatusFrame.BorderSize = 0
-StatusFrame.Parent = Main
-
-local StatusCorner = Instance.new("UICorner")
-StatusCorner.CornerRadius = UDim.new(0, 8)
-StatusCorner.Parent = StatusFrame
-
-local StatusText = Instance.new("TextLabel")
-StatusText.Size = UDim2.new(1, -20, 1, 0)
-StatusText.Position = UDim2.fromOffset(12, 0)
-StatusText.BackgroundTransparency = 1
-StatusText.Text = "Chọn script để chạy"
-StatusText.TextColor3 = Color3.fromRGB(140, 140, 165)
-StatusText.TextSize = 13
-StatusText.Font = Enum.Font.Gotham
-StatusText.TextXAlignment = Enum.TextXAlignment.Left
-StatusText.Parent = StatusFrame
-
--- Scroll list
-local List = Instance.new("ScrollingFrame")
-List.Size = UDim2.new(1, -32, 1, -106)
-List.Position = UDim2.fromOffset(16, 94)
+local List = Instance.new("Frame")
+List.Position = UDim2.fromOffset(16, 108)
+List.Size = UDim2.new(1, -32, 0, 150)
 List.BackgroundTransparency = 1
-List.BorderSize = 0
-List.ScrollBarThickness = 4
-List.ScrollBarImageColor3 = Color3.fromRGB(0, 170, 255)
-List.CanvasSize = UDim2.new(0, 0, 0, 0)
-List.AutomaticCanvasSize = Enum.AutomaticSize.Y
 List.Parent = Main
+local Layout = Instance.new("UIListLayout", List)
+Layout.Padding = UDim.new(0, 8)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
 
-local ListLayout = Instance.new("UIListLayout")
-ListLayout.Padding = UDim.new(0, 8)
-ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ListLayout.Parent = List
-
--- ========== BUILD SCRIPT BUTTONS ==========
-local function UpdateStatus(text, color)
-    StatusText.Text = text
-    StatusText.TextColor3 = color or Color3.fromRGB(140, 140, 165)
+local Loading = false
+local function SetStatus(text, color)
+    Status.Text = "  " .. text
+    Status.TextColor3 = color or Color3.fromRGB(0, 230, 118)
 end
 
-local function RunScript(entry)
-    if Running[entry.Name] then
-        UpdateStatus(entry.Name .. " đang chạy rồi!", Color3.fromRGB(255, 200, 60))
+local function RunUrl(name, url)
+    if Loading then
+        SetStatus("Dang chay 1 script, doi chut...", Color3.fromRGB(255, 196, 84))
         return
     end
-    Running[entry.Name] = true
-    CurrentName = entry.Name
-    UpdateStatus("Đang tải " .. entry.Name .. " ...", Color3.fromRGB(0, 170, 255))
-
+    Loading = true
+    SetStatus("Dang tai: " .. name .. " ...", Color3.fromRGB(0, 170, 255))
     task.spawn(function()
-        local ok, err
-        if entry.Type == "URL" then
-            ok, err = pcall(function()
-                loadstring(game:HttpGet(entry.Data))()
-            end)
-        else
-            ok, err = pcall(function()
-                loadstring(entry.Data)()
-            end)
-        end
-
+        local ok, err = pcall(function()
+            local chunk = game:HttpGet(url)
+            assert(type(chunk) == "string" and #chunk > 0, "Tai file rong / 404")
+            loadstring(chunk)()
+        end)
         if ok then
-            UpdateStatus(entry.Name .. " đã chạy!", Color3.fromRGB(80, 220, 120))
-            Notify(entry.Name, "Đã khởi động thành công")
+            SetStatus("Da chay: " .. name, Color3.fromRGB(0, 230, 118))
         else
-            UpdateStatus("Lỗi: " .. tostring(err):sub(1, 60), Color3.fromRGB(220, 70, 70))
-            Notify(entry.Name .. " lỗi", tostring(err):sub(1, 80))
-            Running[entry.Name] = false
+            SetStatus("Loi: " .. tostring(err):sub(1, 90), Color3.fromRGB(255, 92, 72))
+            warn("[ZVNAI3 VIP] Chay that bai:", name, err)
         end
+        Loading = false
     end)
 end
 
-local Order = 0
-for _, entry in ipairs(Scripts) do
-    Order = Order + 1
-
+for i, s in ipairs(Scripts) do
     local Btn = Instance.new("TextButton")
-    Btn.Size = UDim2.new(1, -8, 0, 58)
-    Btn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
-    Btn.Text = ""
-    Btn.BorderSize = 0
-    Btn.LayoutOrder = Order
-    Btn.AutoButtonColor = false
+    Btn.Name = s.Sub
+    Btn.LayoutOrder = i
+    Btn.Size = UDim2.new(1, 0, 0, 44)
+    Btn.BackgroundColor3 = Color3.fromRGB(16, 26, 48)
+    Btn.BorderSizePixel = 0
+    Btn.Font = Enum.Font.GothamBold
+    Btn.TextSize = 15
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Btn.TextColor3 = Color3.fromRGB(240, 246, 255)
+    Btn.Text = "  " .. s.Name
     Btn.Parent = List
-
-    local BtnCorner = Instance.new("UICorner")
-    BtnCorner.CornerRadius = UDim.new(0, 10)
-    BtnCorner.Parent = Btn
-
-    local BtnStroke = Instance.new("UIStroke")
-    BtnStroke.Color = Color3.fromRGB(50, 50, 68)
-    BtnStroke.Thickness = 1
-    BtnStroke.Transparency = 0.4
-    BtnStroke.Parent = Btn
-
-    local AccentBar = Instance.new("Frame")
-    AccentBar.AnchorPoint = Vector2.new(0, 0.5)
-    AccentBar.Position = UDim2.new(0, 12, 0.5, 0)
-    AccentBar.Size = UDim2.fromOffset(5, 30)
-    AccentBar.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
-    AccentBar.BorderSize = 0
-    AccentBar.Parent = Btn
-
-    local AccentCorner = Instance.new("UICorner")
-    AccentCorner.CornerRadius = UDim.new(1, 0)
-    AccentCorner.Parent = AccentBar
-
-    local NameLabel = Instance.new("TextLabel")
-    NameLabel.Size = UDim2.new(1, -100, 0, 20)
-    NameLabel.Position = UDim2.fromOffset(30, 8)
-    NameLabel.BackgroundTransparency = 1
-    NameLabel.Text = entry.Name
-    NameLabel.TextColor3 = Color3.fromRGB(240, 240, 250)
-    NameLabel.TextSize = 16
-    NameLabel.Font = Enum.Font.GothamBold
-    NameLabel.TextXAlignment = Enum.TextXAlignment.Left
-    NameLabel.Parent = Btn
-
-    local InfoLabel = Instance.new("TextLabel")
-    InfoLabel.Size = UDim2.new(1, -100, 0, 14)
-    InfoLabel.Position = UDim2.fromOffset(30, 30)
-    InfoLabel.BackgroundTransparency = 1
-    InfoLabel.Text = entry.Game .. " - " .. entry.Note
-    InfoLabel.TextColor3 = Color3.fromRGB(130, 130, 155)
-    InfoLabel.TextSize = 12
-    InfoLabel.Font = Enum.Font.Gotham
-    InfoLabel.TextXAlignment = Enum.TextXAlignment.Left
-    InfoLabel.Parent = Btn
-
-    local StateLabel = Instance.new("TextLabel")
-    StateLabel.AnchorPoint = Vector2.new(1, 0.5)
-    StateLabel.Position = UDim2.new(1, -14, 0.5, 0)
-    StateLabel.Size = UDim2.fromOffset(80, 20)
-    StateLabel.BackgroundTransparency = 1
-    StateLabel.Text = "CHẠY"
-    StateLabel.TextColor3 = Color3.fromRGB(0, 170, 255)
-    StateLabel.TextSize = 13
-    StateLabel.Font = Enum.Font.GothamBold
-    StateLabel.TextXAlignment = Enum.TextXAlignment.Right
-    StateLabel.Parent = Btn
-
-    Btn.MouseEnter:Connect(function()
-        TweenService:Create(Btn, TweenInfo.new(0.15), {
-            BackgroundColor3 = Color3.fromRGB(40, 40, 55),
-        }):Play()
-        BtnStroke.Transparency = 0
-    end)
-
-    Btn.MouseLeave:Connect(function()
-        TweenService:Create(Btn, TweenInfo.new(0.15), {
-            BackgroundColor3 = Color3.fromRGB(28, 28, 38),
-        }):Play()
-        BtnStroke.Transparency = 0.4
-    end)
-
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 10)
     Btn.Activated:Connect(function()
-        RunScript(entry)
+        RunUrl(s.Name, s.Url)
     end)
 end
 
--- ========== BUTTONS ==========
-CloseBtn.Activated:Connect(function()
+local Input = Instance.new("TextBox")
+Input.Position = UDim2.fromOffset(16, 268)
+Input.Size = UDim2.new(1, -110, 0, 38)
+Input.BackgroundColor3 = Color3.fromRGB(16, 26, 48)
+Input.BorderSizePixel = 0
+Input.Font = Enum.Font.Gotham
+Input.TextSize = 13
+Input.TextXAlignment = Enum.TextXAlignment.Left
+Input.PlaceholderText = "  Dan link script khac (https://...)"
+Input.PlaceholderColor3 = Color3.fromRGB(140, 160, 185)
+Input.TextColor3 = Color3.fromRGB(240, 246, 255)
+Input.ClearTextOnFocus = false
+Input.Text = ""
+Input.Parent = Main
+Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 8)
+
+local RunBtn = Instance.new("TextButton")
+RunBtn.Position = UDim2.fromOffset(336, 268)
+RunBtn.Size = UDim2.fromOffset(78, 38)
+RunBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+RunBtn.BorderSizePixel = 0
+RunBtn.Font = Enum.Font.GothamBold
+RunBtn.TextSize = 14
+RunBtn.TextColor3 = Color3.new(1, 1, 1)
+RunBtn.Text = "RUN URL"
+RunBtn.Parent = Main
+Instance.new("UICorner", RunBtn).CornerRadius = UDim.new(0, 8)
+
+local function RunInput()
+    local url = Input.Text:gsub("^%s+", ""):gsub("%s+$", "")
+    if url:sub(1, 8) ~= "https://" and url:sub(1, 7) ~= "http://" then
+        SetStatus("Link phai bat dau bang https://", Color3.fromRGB(255, 92, 72))
+        return
+    end
+    RunUrl("URL tu nhap", url)
+end
+RunBtn.Activated:Connect(RunInput)
+Input.FocusLost:Connect(function(enter)
+    if enter then RunInput() end
+end)
+
+local Hint = Instance.new("TextLabel")
+Hint.Position = UDim2.fromOffset(16, 316)
+Hint.Size = UDim2.new(1, -32, 0, 28)
+Hint.BackgroundTransparency = 1
+Hint.Font = Enum.Font.Gotham
+Hint.TextSize = 12
+Hint.TextXAlignment = Enum.TextXAlignment.Left
+Hint.TextColor3 = Color3.fromRGB(140, 160, 185)
+Hint.Text = "Keo thanh tieu de di chuyen. X de tat. RightShift de an/hien."
+Hint.Parent = Main
+
+Close.Activated:Connect(function()
     Gui:Destroy()
 end)
 
-local Minimized = false
-MinBtn.Activated:Connect(function()
-    Minimized = not Minimized
-    Main.Size = Minimized and UDim2.fromOffset(480, 56) or UDim2.fromOffset(480, 340)
-    List.Visible = not Minimized
-    StatusFrame.Visible = not Minimized
-    MinBtn.Text = Minimized and "+" or "_"
-end)
-
--- Toggle key (RightShift)
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
     if input.KeyCode == Enum.KeyCode.RightShift then
@@ -345,37 +231,24 @@ UserInputService.InputBegan:Connect(function(input, processed)
     end
 end)
 
--- Re-open button (top center)
-local ToggleBtn = Instance.new("TextButton")
-ToggleBtn.Size = UDim2.fromOffset(46, 46)
-ToggleBtn.Position = UDim2.new(0.5, 0, 0, 24)
-ToggleBtn.AnchorPoint = Vector2.new(0.5, 0)
-ToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
-ToggleBtn.Text = "HUB"
-ToggleBtn.TextColor3 = Color3.new(1, 1, 1)
-ToggleBtn.TextSize = 13
-ToggleBtn.Font = Enum.Font.GothamBold
-ToggleBtn.BorderSize = 0
-ToggleBtn.Visible = false
-ToggleBtn.Parent = Gui
-
-local ToggleCorner = Instance.new("UICorner")
-ToggleCorner.CornerRadius = UDim.new(1, 0)
-ToggleCorner.Parent = ToggleBtn
-
-ToggleBtn.Activated:Connect(function()
-    ToggleBtn.Visible = false
-    Main.Visible = true
+local dragging, dragStart, frameStart = false, nil, nil
+Top.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        frameStart = Main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
 end)
-
--- Show toggle when hidden
-Main:GetPropertyChangedSignal("Visible"):Connect(function()
-    if not Main.Visible then
-        ToggleBtn.Visible = true
-    else
-        ToggleBtn.Visible = false
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.fromOffset(frameStart.X.Offset + delta.X, frameStart.Y.Offset + delta.Y)
     end
 end)
 
-Notify("All In One Hub", "Đã sẵn sàng - RightShift để ẩn/hiện")
-print("[AllInOne Hub] Loaded - 5 scripts available, no key")
+warn("[ZVNAI3 VIP] AllInOneHub da mo. Bam nut script de chay.")
