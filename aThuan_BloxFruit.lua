@@ -1,8 +1,8 @@
 --[[
-    aThuan BloxFruit - Key Gate v14 (CHUYỂN SANG AJJANSHUB + OVERLAY)
+    aThuan BloxFruit - Key Gate v14 (TÍCH HỢP KEY SYSTEM v19 + OVERLAY - AjjansHub)
     - Giao diện bảng key tím bo góc, không phủ nền galaxy bên ngoài
     - Nhập key -> check qua server athuangate-t3k9.web.zaka.live (hub_keys)
-    - Key hợp lệ (active, chưa hết hạn) -> load AJJANSHUB NOKEY (bypass key)
+    - Key hợp lệ (active, chưa hết hạn) -> mới load script gốc (nokey)
     - TỰ ĐỘNG ĐÈ "AjjansHub" -> "aThuan BloxFruit" + avatar
     - Tự destroy bảng "KEY SYSTEM" nếu script gốc có (quét PlayerGui 60s)
 ]]
@@ -116,18 +116,32 @@ end
 -- Ảnh aThuan_BloxFruit_avatar đã tải lên Roblox Creator Dashboard
 local avatarAssetId = "rbxthumb://type=Asset&id=94936326411749&w=420&h=420"
 
--- ============ OVERLAY: ĐÈ "AJJANSHUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
+-- ============ OVERLAY: ĐÈ "TEDDY HUB" -> "ATHUAN BLOXFRUIT" + AVATAR ============
 -- Chạy nền vĩnh viễn, tự quét mọi UI trong executor, đè chữ + avatar của script gốc
 local function applyOverlay(root)
-    -- Đè chữ "AjjansHub" thành "aThuan BloxFruit"
+    -- Đè chữ "AjjansHub" thành "aThuan BloxFruit" (script gốc mới)
     pcall(function()
         for _, obj in ipairs(root:GetDescendants()) do
             if obj:IsA("TextLabel") or obj:IsA("TextButton") then
                 local t = obj.Text or ""
                 if t ~= "" and string.find(string.lower(t), "ajjans") then
-                    obj.Text = string.gsub(t, "[Aa][Jj][Jj][Aa][Nn][Ss]%s*[Hh][Uu][Bb]", "aThuan BloxFruit")
+                    obj.Text = string.gsub(t, "[Aa][Jj][Aa][Nn][Ss]%s*[Hh][Uu][Bb]", "aThuan BloxFruit")
                     if string.find(string.lower(obj.Text), "ajjans") then
-                        obj.Text = string.gsub(obj.Text, "[Aa][Jj][Jj][Aa][Nn][Ss]", "aThuan")
+                        obj.Text = string.gsub(obj.Text, "[Aa][Jj][Aa][Nn][Ss]", "aThuan")
+                    end
+                end
+            end
+        end
+    end)
+    -- Đè chữ "Teddy Hub" thành "aThuan BloxFruit"
+    pcall(function()
+        for _, obj in ipairs(root:GetDescendants()) do
+            if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+                local t = obj.Text or ""
+                if t ~= "" and string.find(string.lower(t), "teddy") then
+                    obj.Text = string.gsub(t, "[Tt][Ee][Dd][Dd][Yy]%s*[Hh][Uu][Bb]", "aThuan BloxFruit")
+                    if string.find(string.lower(obj.Text), "teddy") then
+                        obj.Text = string.gsub(obj.Text, "[Tt][Ee][Dd][Dd][Yy]", "aThuan")
                     end
                 end
             end
@@ -135,7 +149,7 @@ local function applyOverlay(root)
     end)
     -- Đè avatar/logo của script gốc bằng avatar aThuan
     -- CHỈ đè avatar/logo, KHÔNG đè icon trái ác quỷ (fruit icon):
-    --  - theo tên: ajjans / logo / avatar (bỏ "icon" vì icon trái ác quỷ
+    --  - theo tên: teddy / logo / avatar (bỏ "icon" vì icon trái ác quỷ
     --    trong menu script gốc cũng tên "Icon" -> bị đè nhầm thành avatar)
     --  - theo ảnh: rbxthumb loại Avatar/HeadShot (ảnh nhân vật) hoặc asset
     --    cũ 18782762381 của Teddy; rbxthumb type=Asset là icon item -> giữ nguyên
@@ -143,7 +157,7 @@ local function applyOverlay(root)
         for _, obj in ipairs(root:GetDescendants()) do
             if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
                 local n = string.lower(obj.Name or "")
-                if string.find(n, "ajjans") or string.find(n, "logo") or string.find(n, "avatar") then
+                if string.find(n, "teddy") or string.find(n, "ajjans") or string.find(n, "logo") or string.find(n, "avatar") then
                     obj.Image = avatarAssetId
                     obj.ImageTransparency = 0
                 else
@@ -155,54 +169,6 @@ local function applyOverlay(root)
                             or string.find(img, "rbxthumb://type=HeadShot", 1, true) then
                             obj.Image = avatarAssetId
                             obj.ImageTransparency = 0
-                        end
-                    end)
-                    -- Logo chữ "A" đỏ của script gốc: ImageLabel vuông nhỏ nằm cạnh
-                    -- tiêu đề (trong vùng header ~90px đầu của cửa sổ). Chỉ đè logo
-                    -- ở vùng header để khỏi nhầm với icon item trong danh sách.
-                    -- Logo chữ "A" đỏ của script gốc thường là Frame vuông vẽ chữ A
-                    -- (không phải ImageLabel nên Image rỗng), hoặc ImageLabel Image
-                    -- trắng trong suốt (transparency 1). Cả hai đều có kích thước nhỏ
-                    -- nằm cạnh tiêu đề nên bắt theo vị trí header + kích thước vuông.
-                    pcall(function()
-                        local img = tostring(obj.Image or "")
-                        if img == ""
-                            or string.find(img, "rbxassetid://", 1, true) == nil
-                            or string.find(img, "rbxthumb://type=Asset", 1, true) == nil then
-                            local node = obj.Parent
-                            local isLogo = false
-                            for _ = 1, 4 do
-                                if not node or not node:IsA("GuiObject") then break end
-                                local p = node.AbsolutePosition
-                                local win = node
-                                while win and win:IsA("GuiObject") and win.AbsoluteSize.Y < 120 do
-                                    win = win.Parent
-                                end
-                                if win and win.AbsoluteSize.Y >= 180
-                                    and (p.Y - win.AbsolutePosition.Y) < 90 then
-                                    isLogo = true
-                                    break
-                                end
-                                node = node.Parent
-                            end
-                            if isLogo and obj.AbsoluteSize.X <= 64 and obj.AbsoluteSize.Y <= 64
-                                and math.abs(obj.AbsoluteSize.X - obj.AbsoluteSize.Y) <= 8 then
-                                obj.Image = avatarAssetId
-                                obj.ImageTransparency = 0
-                                obj.BackgroundTransparency = 1
-                            end
-                        end
-                    end)
-                    -- Logo chữ "A" đỏ vẽ bằng Frame màu đỏ (TextLabel nền đỏ): đổi nền
-                    -- sang tím neon và viết đè chữ A bằng avatar không được, nên đổi
-                    -- cả BackgroundColor3 để ô logo hoá tím thay vì còn đỏ.
-                    pcall(function()
-                        if obj:IsA("Frame") or obj:IsA("TextLabel") or obj:IsA("TextButton") then
-                            local n = string.lower(obj.Name or "")
-                            if string.find(n, "logo") or string.find(n, "titleicon")
-                                or string.find(n, "title_icon") then
-                                obj.BackgroundColor3 = THEME.Accent
-                            end
                         end
                     end)
                 end
@@ -255,7 +221,7 @@ end)
 -- ============ HỦY BẢNG KEY THỨ 2 CỦA SCRIPT GỐC ============
 keyPassed = false -- cờ: true khi đã vào script chính -> ngừng destroy UI
 task.spawn(function()
-    local patterns = { "KEY SYSTEM", "Key System", "LẤY LINK KEY", "KIỂM TRA KEY" }
+    local patterns = { "KEY SYSTEM", "Key System", "LẤY LINK KEY", "KIỂM TRA KEY", "KEY LINK", "GET KEY", "CHECK KEY", "LẤY KEY", "WHITELIST", "PREMIUM" }
     local deadline = os.time() + 60
     while os.time() < deadline and not keyPassed do
         for _, gui in ipairs(PlayerGui:GetChildren()) do
@@ -291,14 +257,14 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() ScreenGui.Parent = PlayerGui end)
 
--- Đã bỏ toàn bộ nền galaxy, nebula và hiệu ứng sao băng ngoài bảng.
+-- Đã bỏ toàn bộ nền galaxy, nebula và hiệu ứng sao bên ngoài bảng.
 -- Chỉ giữ ScreenGui trong suốt để nền game phía sau vẫn nhìn thấy.
 local conn = nil
 
 -- ===== FRAME CHÍNH =====
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 420, 0, 380)
-Frame.Position = UDim2.new(0.5, -210, 0.5, -190)
+Frame.Size = UDim2.new(0, 420, 0, 360)
+Frame.Position = UDim2.new(0.5, -210, 0.5, -180)
 Frame.BackgroundColor3 = THEME.Bg
 Frame.BorderSizePixel = 0
 Frame.Parent = ScreenGui
@@ -311,7 +277,7 @@ local function updatePanelScale()
     local camera = workspace.CurrentCamera
     if camera then
         local viewport = camera.ViewportSize
-        PanelScale.Scale = math.clamp(math.min(viewport.X / 460, viewport.Y / 420), 0.78, 1)
+        PanelScale.Scale = math.clamp(math.min(viewport.X / 460, viewport.Y / 400), 0.78, 1)
     end
 end
 updatePanelScale()
@@ -326,150 +292,294 @@ UICorner.Parent = Frame
 -- Outer glow tím tạo chiều sâu cho khung kính thiên hà
 local OuterGlow = Instance.new("UIStroke")
 OuterGlow.Color = THEME.Accent
-OuterGlow.Thickness = 2
-OuterGlow.Transparency = 0.35
+OuterGlow.Thickness = 8
+OuterGlow.Transparency = 0.62
 OuterGlow.Parent = Frame
 
-local InnerGlow = Instance.new("UIStroke")
-InnerGlow.Color = THEME.Accent2
-InnerGlow.Thickness = 1
-InnerGlow.Transparency = 0.6
-InnerGlow.Parent = Frame
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = THEME.Accent2
+UIStroke.Thickness = 2.8
+UIStroke.Transparency = 0.03
+UIStroke.Parent = Frame
 
--- Gradient tím galaxy cho frame
-local FrameGradient = Instance.new("UIGradient")
-FrameGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, THEME.Bg),
-    ColorSequenceKeypoint.new(0.5, THEME.Accent),
-    ColorSequenceKeypoint.new(1, THEME.Bg),
+local UIGradient = Instance.new("UIGradient")
+UIGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 5, 35)),
+    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(83, 24, 135)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 7, 48)),
 })
-FrameGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.15),
-    NumberSequenceKeypoint.new(0.5, 0.55),
-    NumberSequenceKeypoint.new(1, 0.15),
+UIGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.1),
+    NumberSequenceKeypoint.new(1, 0.25),
 })
-FrameGradient.Rotation = 45
-FrameGradient.Parent = Frame
+UIGradient.Parent = Frame
 
--- ===== TIÊU ĐỀ =====
+-- ===== HIỆU ỨNG NGÔI SAO BĂNG RƠI TRONG BẢNG MENU =====
+-- Sao băng bay chéo xuống trái, đuôi mờ dần, spawn ngẫu nhiên liên tục.
+-- Tự dừng khi gate bị destroy sau khi nhập key thành công.
+do
+    Frame.ClipsDescendants = true -- sao chỉ rơi trong phạm vi bảng
+
+    local function spawnShootingStar()
+        local container = Instance.new("Frame")
+        container.Name = "ShootingStar"
+        container.Size = UDim2.new(0, 48, 0, 48)
+        container.BackgroundTransparency = 1
+        container.ZIndex = 2 -- trên nền Frame (1), dưới chữ/nút (trở lên)
+        container.Parent = Frame
+
+        -- đầu sao sáng (nằm ở tâm container)
+        local headSize = math.random(2, 4)
+        local head = Instance.new("Frame")
+        head.Name = "ShootingStar"
+        head.Size = UDim2.new(0, headSize, 0, headSize)
+        head.Position = UDim2.new(0.5, -headSize / 2, 0.5, -headSize / 2)
+        head.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        head.BorderSizePixel = 0
+        head.ZIndex = 2
+        head.Parent = container
+        local headCorner = Instance.new("UICorner")
+        headCorner.CornerRadius = UDim.new(1, 0)
+        headCorner.Parent = head
+        local headGlow = Instance.new("UIStroke")
+        headGlow.Color = Color3.fromRGB(230, 190, 255)
+        headGlow.Thickness = 1.5
+        headGlow.Transparency = 0.2
+        headGlow.Parent = head
+
+        -- đuôi sao băng: kéo dài về phía sau đầu sao, mờ dần về phía đuôi
+        local tailLen = math.random(26, 44)
+        local tail = Instance.new("Frame")
+        tail.Name = "ShootingStar"
+        tail.Size = UDim2.new(0, tailLen, 0, 2)
+        tail.Position = UDim2.new(0, 24 - tailLen, 0, 23)
+        tail.BackgroundColor3 = Color3.fromRGB(230, 190, 255)
+        tail.BorderSizePixel = 0
+        tail.ZIndex = 2
+        tail.Parent = container
+        local tailCorner = Instance.new("UICorner")
+        tailCorner.CornerRadius = UDim.new(1, 0)
+        tailCorner.Parent = tail
+        local tailGrad = Instance.new("UIGradient")
+        tailGrad.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),   -- đầu xa nhất: mờ tít
+            NumberSequenceKeypoint.new(1, 0),   -- sát đầu sao: sáng nhất
+        })
+        tailGrad.Parent = tail
+
+        -- hướng rơi: chéo xuống trái, chậm lại để mắt kịp theo dõi
+        local startX = math.random(40, 380)
+        local startY = -24
+        local dx = -math.random(30, 70)
+        local dy = math.random(180, 260)
+        container.Rotation = math.deg(math.atan2(dy, dx))
+        container.Position = UDim2.new(0, startX, 0, startY)
+
+        local tween = TweenService:Create(
+            container,
+            TweenInfo.new(math.random(120, 180) / 100, Enum.EasingStyle.Linear),
+            { Position = UDim2.new(0, startX + dx, 0, startY + dy) }
+        )
+        tween.Completed:Connect(function()
+            container:Destroy()
+        end)
+        tween:Play()
+    end
+
+    task.spawn(function()
+        while ScreenGui.Parent do
+            spawnShootingStar()
+            task.wait(math.random(40, 120) / 100)
+        end
+    end)
+end
+
+-- Avatar aThuan: overlay + fallback avatar hình sao nếu không có ảnh
+local AvatarFrame = Instance.new("Frame")
+AvatarFrame.Size = UDim2.new(0, 74, 0, 74)
+AvatarFrame.Position = UDim2.new(0.5, -37, 0, 12)
+AvatarFrame.BackgroundTransparency = 1
+AvatarFrame.Parent = Frame
+
+local Avatar = Instance.new("ImageLabel")
+Avatar.Size = UDim2.new(1, 0, 1, 0)
+Avatar.BackgroundTransparency = 1
+Avatar.ImageTransparency = 0
+Avatar.ScaleType = Enum.ScaleType.Fit
+Avatar.Image = avatarAssetId
+Avatar.Parent = AvatarFrame
+
+-- Phát hiện avatar load lỗi -> fallback sang avatar sao tự vẽ
+local avatarFailed = false
+Avatar.MouseEnter:Connect(function() end) -- noop giữ property
+task.spawn(function()
+    task.wait(3)
+    if not avatarFailed and Avatar.IsLoaded == false then
+        avatarFailed = true
+        Avatar.Image = avatarAssetId
+    end
+end)
+
+-- Fallback đẹp: avatar sao galaxy tự vẽ bằng Frame (luôn hiện, không cần asset)
+local AvatarStar = Instance.new("Frame")
+AvatarStar.Size = UDim2.new(0, 58, 0, 58)
+AvatarStar.Position = UDim2.new(0.5, -29, 0.5, -29)
+AvatarStar.BackgroundColor3 = Color3.fromRGB(135, 45, 220)
+AvatarStar.BackgroundTransparency = 0.1
+AvatarStar.BorderSizePixel = 0
+AvatarStar.Visible = false
+AvatarStar.Parent = AvatarFrame
+local AvatarStarCorner = Instance.new("UICorner")
+AvatarStarCorner.CornerRadius = UDim.new(1, 0)
+AvatarStarCorner.Parent = AvatarStar
+local AvatarStarStroke = Instance.new("UIStroke")
+AvatarStarStroke.Color = Color3.fromRGB(255, 105, 235)
+AvatarStarStroke.Thickness = 2
+AvatarStarStroke.Parent = AvatarStar
+local AvatarStarText = Instance.new("TextLabel")
+AvatarStarText.Size = UDim2.new(1, 0, 1, 0)
+AvatarStarText.BackgroundTransparency = 1
+AvatarStarText.Text = "★"
+AvatarStarText.TextColor3 = Color3.fromRGB(255, 235, 150)
+AvatarStarText.Font = Enum.Font.GothamBold
+AvatarStarText.TextSize = 32
+AvatarStarText.Parent = AvatarStar
+
+task.spawn(function()
+    task.wait(4)
+    if not Avatar.IsLoaded then
+        AvatarStar.Visible = true
+    end
+end)
+
+local AvatarCorner = Instance.new("UICorner")
+AvatarCorner.CornerRadius = UDim.new(1, 0)
+AvatarCorner.Parent = Avatar
+
+local AvatarStroke = Instance.new("UIStroke")
+AvatarStroke.Color = THEME.Accent2
+AvatarStroke.Thickness = 2
+AvatarStroke.Parent = Avatar
+
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 46)
-Title.Position = UDim2.new(0, 0, 0, 10)
+Title.Size = UDim2.new(1, 0, 0, 44)
+Title.Position = UDim2.new(0, 0, 0, 84)
 Title.BackgroundTransparency = 1
-Title.Text = "aThuan BloxFruit"
+Title.Text = CONFIG.GateTitle
 Title.TextColor3 = THEME.Text
-Title.TextSize = 24
 Title.Font = Enum.Font.GothamBold
+Title.TextSize = 26
 Title.Parent = Frame
 
 local TitleGradient = Instance.new("UIGradient")
 TitleGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, THEME.Accent2),
-    ColorSequenceKeypoint.new(0.5, THEME.Text),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
     ColorSequenceKeypoint.new(1, THEME.Accent),
 })
 TitleGradient.Parent = Title
 
-local SubTitle = Instance.new("TextLabel")
-SubTitle.Size = UDim2.new(1, 0, 0, 20)
-SubTitle.Position = UDim2.new(0, 0, 0, 54)
-SubTitle.BackgroundTransparency = 1
-SubTitle.Text = "Hệ thống key bảo mật v14"
-SubTitle.TextColor3 = THEME.Accent
-SubTitle.TextSize = 13
-SubTitle.Font = Enum.Font.Gotham
-SubTitle.Parent = Frame
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(1, 0, 0, 22)
+Subtitle.Position = UDim2.new(0, 0, 0, 128)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "✦ Nhập key để vào aThuan BloxFruit ✦"
+Subtitle.TextColor3 = Color3.fromRGB(220, 170, 255)
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.TextSize = 14
+Subtitle.Parent = Frame
 
--- ===== AVATAR =====
-local Avatar = Instance.new("ImageLabel")
-Avatar.Size = UDim2.new(0, 64, 0, 64)
-Avatar.Position = UDim2.new(0.5, -32, 0, 82)
-Avatar.BackgroundColor3 = THEME.Bg
-Avatar.Image = avatarAssetId
-Avatar.Parent = Frame
-local AvatarCorner = Instance.new("UICorner")
-AvatarCorner.CornerRadius = UDim.new(1, 0)
-AvatarCorner.Parent = Avatar
-local AvatarStroke = Instance.new("UIStroke")
-AvatarStroke.Color = THEME.Accent
-AvatarStroke.Thickness = 2
-AvatarStroke.Parent = Avatar
-
--- ===== Ô NHẬP KEY =====
 local KeyBox = Instance.new("TextBox")
-KeyBox.Size = UDim2.new(1, -60, 0, 44)
+KeyBox.Size = UDim2.new(1, -60, 0, 42)
 KeyBox.Position = UDim2.new(0, 30, 0, 160)
-KeyBox.BackgroundColor3 = THEME.Bg
-KeyBox.PlaceholderText = "Nhập key của bạn..."
-KeyBox.PlaceholderColor3 = THEME.Accent
+KeyBox.BackgroundColor3 = Color3.fromRGB(23, 10, 45)
 KeyBox.Text = ""
-KeyBox.TextColor3 = THEME.Text
-KeyBox.TextSize = 14
+KeyBox.PlaceholderText = "Nhập key của bạn..."
+KeyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeyBox.PlaceholderColor3 = Color3.fromRGB(190, 135, 235)
 KeyBox.Font = Enum.Font.Gotham
-KeyBox.ClearTextOnFocus = false
+KeyBox.TextSize = 15
 KeyBox.Parent = Frame
-local KeyBoxCorner = Instance.new("UICorner")
-KeyBoxCorner.CornerRadius = UDim.new(0, 12)
-KeyBoxCorner.Parent = KeyBox
-local KeyBoxStroke = Instance.new("UIStroke")
-KeyBoxStroke.Color = THEME.Accent
-KeyBoxStroke.Thickness = 1.5
-KeyBoxStroke.Transparency = 0.4
-KeyBoxStroke.Parent = KeyBox
 
--- ===== NÚT KIỂM TRA KEY =====
+local UICorner2 = Instance.new("UICorner")
+UICorner2.CornerRadius = UDim.new(0, 15)
+UICorner2.Parent = KeyBox
+
+local UIStroke2 = Instance.new("UIStroke")
+UIStroke2.Color = THEME.Accent
+UIStroke2.Thickness = 1.5
+UIStroke2.Parent = KeyBox
+
 local CheckBtn = Instance.new("TextButton")
-CheckBtn.Size = UDim2.new(1, -60, 0, 44)
+CheckBtn.Size = UDim2.new(0.5, -35, 0, 42)
 CheckBtn.Position = UDim2.new(0, 30, 0, 212)
-CheckBtn.BackgroundColor3 = THEME.Accent
+CheckBtn.BackgroundColor3 = CONFIG.AccentColor
 CheckBtn.Text = "KIỂM TRA KEY"
-CheckBtn.TextColor3 = THEME.Text
-CheckBtn.TextSize = 15
+CheckBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 CheckBtn.Font = Enum.Font.GothamBold
+CheckBtn.TextSize = 16
 CheckBtn.Parent = Frame
-local CheckBtnCorner = Instance.new("UICorner")
-CheckBtnCorner.CornerRadius = UDim.new(0, 12)
-CheckBtnCorner.Parent = CheckBtn
-local CheckBtnStroke = Instance.new("UIStroke")
-CheckBtnStroke.Color = THEME.Accent2
-CheckBtnStroke.Thickness = 1.5
-CheckBtnStroke.Transparency = 0.5
-CheckBtnStroke.Parent = CheckBtn
 
--- ===== TRẠNG THÁNG =====
+local CheckGradient = Instance.new("UIGradient")
+CheckGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 75, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(105, 35, 220)),
+})
+CheckGradient.Parent = CheckBtn
+
+local UICorner3 = Instance.new("UICorner")
+UICorner3.CornerRadius = UDim.new(0, 15)
+UICorner3.Parent = CheckBtn
+
 local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -40, 0, 18)
-Status.Position = UDim2.new(0, 20, 0, 320)
+Status.Size = UDim2.new(1, -40, 0, 22)
+Status.Position = UDim2.new(0, 20, 0, 264)
 Status.BackgroundTransparency = 1
-Status.Text = "Chờ nhập key..."
-Status.TextColor3 = THEME.Accent
-Status.TextSize = 12
+Status.Text = ""
+Status.TextColor3 = Color3.fromRGB(255, 120, 120)
 Status.Font = Enum.Font.Gotham
+Status.TextSize = 13
 Status.Parent = Frame
 
--- ===== NÚT NHỎ: LẤY KEY / DISCORD =====
-local function makeMiniBtn(text, color)
+-- ===== HÀNG NÚT DƯỚI: LẤY KEY | DISCORD =====
+local BottomRow = Instance.new("Frame")
+BottomRow.Size = UDim2.new(1, -60, 0, 34)
+BottomRow.Position = UDim2.new(0, 30, 0, 290)
+BottomRow.BackgroundTransparency = 1
+BottomRow.Parent = Frame
+
+local function makeMiniBtn(text, accent)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.5, -35, 0, 42)
-    btn.BackgroundColor3 = color
+    btn.Size = UDim2.new(0.485, 0, 1, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(30, 13, 55)
     btn.Text = text
-    btn.TextColor3 = THEME.Text
-    btn.TextSize = 12
+    btn.TextColor3 = accent
     btn.Font = Enum.Font.GothamBold
-    btn.Parent = Frame
+    btn.TextSize = 13
+    btn.Parent = BottomRow
     local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 10)
+    c.CornerRadius = UDim.new(0, 13)
     c.Parent = btn
+    local s = Instance.new("UIStroke")
+    s.Color = accent
+    s.Thickness = 1
+    s.Transparency = 0.4
+    s.Parent = btn
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(75, 30, 110)}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Color3.fromRGB(30, 18, 55)}):Play()
+    end)
     return btn
 end
 
 local GetKeyBtn = makeMiniBtn("🔑 LẤY KEY", THEME.Accent2)
 GetKeyBtn.Parent = Frame
 GetKeyBtn.Size = UDim2.new(0.5, -35, 0, 42)
-GetKeyBtn.Position = UDim2.new(0, 30, 0, 268)
+GetKeyBtn.Position = UDim2.new(0.5, 5, 0, 212)
 local DiscordBtn = makeMiniBtn("💬 DISCORD", THEME.Accent)
-DiscordBtn.Size = UDim2.new(0.5, -35, 0, 42)
-DiscordBtn.Position = UDim2.new(0.5, 5, 0, 268)
+DiscordBtn.Size = UDim2.new(1, 0, 1, 0)
 
 local function copyText(txt)
     local ok = pcall(function()
@@ -603,7 +713,8 @@ notify("aThuan BloxFruit đã sẵn sàng! Nhập key để vào script", 5)
 do
     Frame.BackgroundColor3 = THEME.Bg
     OuterGlow.Color = THEME.Accent
-    InnerGlow.Color = THEME.Accent2
+    UIStroke.Color = THEME.Accent
+    UIStroke2.Color = THEME.Accent
     KeyBox.BackgroundColor3 = THEME.Bg
     KeyBox.PlaceholderColor3 = THEME.Accent
     CheckBtn.BackgroundColor3 = THEME.Accent
@@ -666,14 +777,6 @@ do
         return s > 0.15 and h >= 0.50 and h <= 0.83
     end
 
-    -- Menu gốc dùng tông đỏ (viền, sidebar, nút, thanh tiến trình) nên phải
-    -- nhận diện cả đỏ để đổi sang tím galaxy, không chỉ riêng màu tím.
-    -- Nới hue: cam đỏ (0.10) và đỏ tươi/hồng tím (0.90) cũng là đỏ cần đổi.
-    local function isRed(c)
-        local h, s = c:ToHSV()
-        return s > 0.22 and (h <= 0.10 or h >= 0.90)
-    end
-
     local done = {}
     local function paint(obj)
         local box = obj
@@ -681,27 +784,20 @@ do
         if not box or box.AbsoluteSize.X == 0 then return end
         done[obj] = true
         if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-            if isPurple(obj.TextColor3) or isRed(obj.TextColor3) then
-                obj.TextColor3 = THEME.Text
-            end
+            if isPurple(obj.TextColor3) then obj.TextColor3 = THEME.Text end
         end
         local size = box.AbsoluteSize
         if size.X <= 80 and size.Y <= 45 then return end -- công tắc / ô tick giữ màu gốc
         if obj:IsA("Frame") or obj:IsA("ImageLabel") or obj:IsA("ScrollingFrame") then
-            if isPurple(obj.BackgroundColor3) or isRed(obj.BackgroundColor3) then
-                obj.BackgroundColor3 = THEME.Bg
-            end
+            if isPurple(obj.BackgroundColor3) then obj.BackgroundColor3 = THEME.Bg end
         elseif obj:IsA("UIStroke") then
-            if isPurple(obj.Color) or isRed(obj.Color) then obj.Color = THEME.Accent end
+            if isPurple(obj.Color) then obj.Color = THEME.Accent end
         elseif obj:IsA("UIGradient") then
             local pts = obj.Color.Keypoints
             local changed = false
             for i, kp in ipairs(pts) do
                 if isPurple(kp.Value) then
                     pts[i] = ColorSequenceKeypoint.new(kp.Time, THEME.Accent)
-                    changed = true
-                elseif isRed(kp.Value) then
-                    pts[i] = ColorSequenceKeypoint.new(kp.Time, THEME.Accent2)
                     changed = true
                 end
             end
@@ -766,7 +862,7 @@ do
         stroke(head, 1.5, 0.2, Color3.fromRGB(230, 190, 255))
         local len = math.random(26, 44)
         local tail = frame(box, 50, {
-            Position = UDim2.new(0, 24 - len, 0, 23),
+            Position = UDim2.fromOffset(24 - len, 23),
             Size = UDim2.fromOffset(len, 2),
             BackgroundColor3 = Color3.fromRGB(230, 190, 255),
             BackgroundTransparency = 0,
@@ -775,16 +871,14 @@ do
         fade.Transparency = NumberSequence.new(1, 0)
         fade.Parent = tail
 
-        -- sao băng bay chéo xuống trái, đủ thời gian để băng qua hết menu
-        local x = math.random(0, w)
-        local y = math.random(-30, math.max(0, h - 120))
-        local dx, dy = -(w + 80), (h + 80)
-        local dur = math.random(90, 140) / 100
+        local x = math.random(60, w - 20)
+        local y = math.random(-24, math.max(0, h - 260))
+        local dx, dy = -math.random(30, 70), math.random(180, 260)
         box.Rotation = math.deg(math.atan2(dy, dx))
-        box.Position = UDim2.new(0, x, 0, y)
+        box.Position = UDim2.fromOffset(x, y)
         local tween = TweenService:Create(box,
-            TweenInfo.new(dur, Enum.EasingStyle.Linear),
-            { Position = UDim2.new(0, x + dx, 0, y + dy) })
+            TweenInfo.new(math.random(120, 180) / 100, Enum.EasingStyle.Linear),
+            { Position = UDim2.fromOffset(x + dx, y + dy) })
         tween.Completed:Connect(function() box:Destroy() end)
         tween:Play()
     end
@@ -818,7 +912,7 @@ do
         return nil
     end
 
-    -- ===== VẼ NỀN THÊN HÀ + VIỀN =====
+    -- ===== VẼ NỀN THIÊN HÀ + VIỀN =====
     local function decorate(win, gui)
         for _, old in ipairs(gui:GetChildren()) do
             if old.Name == "aThuanGalaxy" then old:Destroy() end
@@ -909,11 +1003,7 @@ do
         local sky = frame(front, 50, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true })
         task.spawn(function()
             while sky.Parent do
-                if front.Visible then
-                    pcall(spawnStar, sky)
-                    -- rơi dồn cụm: 50% lần sau spawn ngay để luôn có sao băng trên menu
-                    if math.random() < 0.5 then pcall(spawnStar, sky) end
-                end
+                if front.Visible then pcall(spawnStar, sky) end
                 task.wait(math.random(50, 110) / 100)
             end
         end)
@@ -998,14 +1088,6 @@ do
                         if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy") then
                             pcall(paint, obj)
                         end
-                    end
-                end
-                -- Menu script gốc đôi khi nằm trong GUI của game (không phải GUI
-                -- mới), nên quét nốt PlayerGui để bắt hết phần còn sót lại.
-                for _, obj in ipairs(PlayerGui:GetDescendants()) do
-                    if not done[obj] and not obj:FindFirstAncestor("aThuanGalaxy")
-                        and not obj:FindFirstAncestor("aThuanGate") then
-                        pcall(paint, obj)
                     end
                 end
             end
